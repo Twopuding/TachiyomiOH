@@ -1,0 +1,716 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "TachiyomiOH - HarmonyOS manga reader"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "TachiyomiOH main entry"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "TachiyomiOH"
+    },
+    {
+      "name": "internet_permission",
+      "value": "用于访问漫画图源与在线阅读"
+    },
+    {
+      "name": "network_info_permission",
+      "value": "用于检测网络类型（如仅 Wi‑Fi 下载）"
+    },
+    {
+      "name": "background_permission",
+      "value": "用于后台定时检查书架更新"
+    },
+    {
+      "name": "app_display_name",
+      "value": "TachiyomiOH"
+    },
+    {
+      "name": "app_tagline",
+      "value": "基于 TachiyomiSY 的鸿蒙漫画阅读器"
+    },
+    {
+      "name": "tab_library",
+      "value": "书架"
+    },
+    {
+      "name": "tab_latest",
+      "value": "最新"
+    },
+    {
+      "name": "tab_browse",
+      "value": "浏览"
+    },
+    {
+      "name": "tab_updates",
+      "value": "更新"
+    },
+    {
+      "name": "tab_history",
+      "value": "历史"
+    },
+    {
+      "name": "tab_more",
+      "value": "更多"
+    },
+    {
+      "name": "library_search_hint",
+      "value": "搜索书架中的漫画..."
+    },
+    {
+      "name": "library_empty_title",
+      "value": "书架为空"
+    },
+    {
+      "name": "library_empty_desc",
+      "value": "从浏览页添加漫画，或导入本地备份"
+    },
+    {
+      "name": "browse_global_search",
+      "value": "全局搜索"
+    },
+    {
+      "name": "browse_extensions",
+      "value": "图源扩展"
+    },
+    {
+      "name": "browse_empty_title",
+      "value": "暂无图源"
+    },
+    {
+      "name": "browse_empty_desc",
+      "value": "安装扩展后即可浏览在线漫画"
+    },
+    {
+      "name": "browse_internal_badge",
+      "value": "内置"
+    },
+    {
+      "name": "browse_supports_latest",
+      "value": "支持最新"
+    },
+    {
+      "name": "source_search_hint",
+      "value": "搜索漫画..."
+    },
+    {
+      "name": "source_tab_popular",
+      "value": "热门"
+    },
+    {
+      "name": "source_tab_latest",
+      "value": "最新"
+    },
+    {
+      "name": "source_loading",
+      "value": "加载中..."
+    },
+    {
+      "name": "source_empty_title",
+      "value": "暂无结果"
+    },
+    {
+      "name": "source_empty_desc",
+      "value": "尝试更换关键词或切换热门/最新"
+    },
+    {
+      "name": "source_add_library",
+      "value": "加入书架"
+    },
+    {
+      "name": "source_load_more",
+      "value": "加载更多"
+    },
+    {
+      "name": "source_tab_filter",
+      "value": "分类"
+    },
+    {
+      "name": "source_filter_title",
+      "value": "筛选"
+    },
+    {
+      "name": "source_filter_search_scope",
+      "value": "搜索范围"
+    },
+    {
+      "name": "source_filter_rank",
+      "value": "排行榜"
+    },
+    {
+      "name": "source_filter_sort",
+      "value": "排序"
+    },
+    {
+      "name": "source_filter_top",
+      "value": "地区/状态"
+    },
+    {
+      "name": "source_filter_theme",
+      "value": "题材"
+    },
+    {
+      "name": "source_filter_theme_loading",
+      "value": "正在加载题材…"
+    },
+    {
+      "name": "source_filter_reset",
+      "value": "重置筛选"
+    },
+    {
+      "name": "source_filter_hint",
+      "value": "分类筛选在搜索为空时生效；有搜索词时仅「搜索范围」生效"
+    },
+    {
+      "name": "source_sort_asc",
+      "value": "升序"
+    },
+    {
+      "name": "source_sort_desc",
+      "value": "降序"
+    },
+    {
+      "name": "updates_subtitle",
+      "value": "最近更新的章节"
+    },
+    {
+      "name": "updates_empty_title",
+      "value": "暂无更新"
+    },
+    {
+      "name": "updates_empty_desc",
+      "value": "书架中的漫画有新章节时会显示在这里"
+    },
+    {
+      "name": "history_empty_title",
+      "value": "暂无阅读历史"
+    },
+    {
+      "name": "history_empty_desc",
+      "value": "开始阅读漫画后，历史记录会显示在这里"
+    },
+    {
+      "name": "action_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "more_library",
+      "value": "书架"
+    },
+    {
+      "name": "more_library_desc",
+      "value": "默认视图与最新聚合图源"
+    },
+    {
+      "name": "more_downloads",
+      "value": "下载"
+    },
+    {
+      "name": "more_downloads_desc",
+      "value": "下载偏好与已下载章节管理"
+    },
+    {
+      "name": "more_backup",
+      "value": "备份与恢复"
+    },
+    {
+      "name": "more_backup_desc",
+      "value": "导出或导入书架数据"
+    },
+    {
+      "name": "more_reader",
+      "value": "阅读器"
+    },
+    {
+      "name": "more_reader_desc",
+      "value": "阅读模式、预加载与背景设置"
+    },
+    {
+      "name": "more_tracking",
+      "value": "追踪"
+    },
+    {
+      "name": "more_tracking_desc",
+      "value": "AniList、MAL 等追踪服务"
+    },
+    {
+      "name": "more_advanced",
+      "value": "高级"
+    },
+    {
+      "name": "more_advanced_desc",
+      "value": "缓存、安全与实验性功能"
+    },
+    {
+      "name": "more_about",
+      "value": "关于"
+    },
+    {
+      "name": "more_about_desc",
+      "value": "版本信息与开源许可"
+    },
+    {
+      "name": "detail_title",
+      "value": "漫画详情"
+    },
+    {
+      "name": "detail_add_library",
+      "value": "加入书架"
+    },
+    {
+      "name": "detail_remove_library",
+      "value": "移出书架"
+    },
+    {
+      "name": "detail_start_read",
+      "value": "开始阅读"
+    },
+    {
+      "name": "detail_chapters",
+      "value": "章节"
+    },
+    {
+      "name": "detail_no_chapters",
+      "value": "暂无章节，请先加入书架并刷新"
+    },
+    {
+      "name": "detail_continue_page",
+      "value": "继续阅读"
+    },
+    {
+      "name": "library_continue_read",
+      "value": "继续阅读"
+    },
+    {
+      "name": "reader_back",
+      "value": "返回"
+    },
+    {
+      "name": "reader_prev_chapter",
+      "value": "上一章"
+    },
+    {
+      "name": "reader_next_chapter",
+      "value": "下一章"
+    },
+    {
+      "name": "browse_cat_all",
+      "value": "全部"
+    },
+    {
+      "name": "browse_cat_chinese",
+      "value": "中文"
+    },
+    {
+      "name": "browse_cat_multilang",
+      "value": "多语言"
+    },
+    {
+      "name": "source_enable_all",
+      "value": "全部启用"
+    },
+    {
+      "name": "source_disable_all",
+      "value": "全部禁用"
+    },
+    {
+      "name": "global_search_hint",
+      "value": "跨图源搜索漫画..."
+    },
+    {
+      "name": "global_search_action",
+      "value": "搜索全部图源"
+    },
+    {
+      "name": "global_search_empty_desc",
+      "value": "未找到结果，请更换关键词或启用更多图源"
+    },
+    {
+      "name": "library_category_all",
+      "value": "全部"
+    },
+    {
+      "name": "library_manage_categories",
+      "value": "管理分类"
+    },
+    {
+      "name": "library_category_name_hint",
+      "value": "新分类名称"
+    },
+    {
+      "name": "library_category_add",
+      "value": "添加"
+    },
+    {
+      "name": "library_category_delete",
+      "value": "删除"
+    },
+    {
+      "name": "action_close",
+      "value": "关闭"
+    },
+    {
+      "name": "updates_check_library",
+      "value": "检查更新"
+    },
+    {
+      "name": "detail_categories",
+      "value": "书架分类"
+    },
+    {
+      "name": "downloads_title",
+      "value": "已下载"
+    },
+    {
+      "name": "downloads_total_size",
+      "value": "占用空间"
+    },
+    {
+      "name": "downloads_empty_title",
+      "value": "暂无下载"
+    },
+    {
+      "name": "downloads_empty_desc",
+      "value": "在漫画详情页点击章节旁的下载按钮可离线保存"
+    },
+    {
+      "name": "downloads_pages",
+      "value": "页"
+    },
+    {
+      "name": "downloads_delete",
+      "value": "删除"
+    },
+    {
+      "name": "backup_title",
+      "value": "备份与恢复"
+    },
+    {
+      "name": "backup_desc",
+      "value": "导出或导入 .tachibk 书架备份（JSON 格式，含漫画、章节、分类与阅读进度）。与 Android 版 protobuf 备份暂不互通。"
+    },
+    {
+      "name": "backup_export",
+      "value": "导出备份"
+    },
+    {
+      "name": "backup_import",
+      "value": "导入备份"
+    },
+    {
+      "name": "backup_auto_title",
+      "value": "本地自动备份"
+    },
+    {
+      "name": "backup_auto_create",
+      "value": "立即备份到应用目录"
+    },
+    {
+      "name": "backup_auto_restore",
+      "value": "从本地自动备份恢复"
+    },
+    {
+      "name": "backup_auto_hint",
+      "value": "系统云备份/恢复时会同步此文件（EntryBackupAbility）"
+    },
+    {
+      "name": "local_source_title",
+      "value": "本地图源"
+    },
+    {
+      "name": "local_source_desc",
+      "value": "扫描设备上的漫画文件夹或 CBZ 压缩包。支持子文件夹章节结构。"
+    },
+    {
+      "name": "local_source_root",
+      "value": "漫画根目录"
+    },
+    {
+      "name": "local_source_reset",
+      "value": "使用应用内目录"
+    },
+    {
+      "name": "local_source_pick",
+      "value": "选择外部目录（任选目录内文件）"
+    },
+    {
+      "name": "local_source_import_cbz",
+      "value": "导入 CBZ/ZIP 到应用目录"
+    },
+    {
+      "name": "local_source_hint",
+      "value": "应用内默认目录为 files/manga_local，可通过 DevEco 或「导入 CBZ」添加漫画。EPUB 将在后续版本支持。"
+    },
+    {
+      "name": "latest_empty_title",
+      "value": "暂无最新漫画"
+    },
+    {
+      "name": "latest_empty_desc",
+      "value": "在浏览页启用支持「最新」的图源，或点击标题栏筛选图标选择订阅图源"
+    },
+    {
+      "name": "latest_load_more",
+      "value": "加载更多"
+    },
+    {
+      "name": "latest_loading",
+      "value": "加载中…"
+    },
+    {
+      "name": "latest_pick_sources",
+      "value": "最新页图源"
+    },
+    {
+      "name": "latest_pick_sources_hint",
+      "value": "未选择任何项时默认包含全部已启用图源；关闭开关可排除该图源"
+    },
+    {
+      "name": "library_continue_banner",
+      "value": "继续阅读"
+    },
+    {
+      "name": "library_filter_sheet_title",
+      "value": "书架筛选"
+    },
+    {
+      "name": "library_filter_dynamic",
+      "value": "动态视图"
+    },
+    {
+      "name": "library_filter_tracking",
+      "value": "追踪"
+    },
+    {
+      "name": "library_filter_all",
+      "value": "全部"
+    },
+    {
+      "name": "library_filter_unread",
+      "value": "未读"
+    },
+    {
+      "name": "library_filter_reading",
+      "value": "在读"
+    },
+    {
+      "name": "library_filter_completed",
+      "value": "已读完"
+    },
+    {
+      "name": "library_track_filter_all",
+      "value": "追踪·全部"
+    },
+    {
+      "name": "library_track_filter_tracked",
+      "value": "已追踪"
+    },
+    {
+      "name": "library_track_filter_untracked",
+      "value": "未追踪"
+    },
+    {
+      "name": "library_track_filter_mal",
+      "value": "MAL"
+    },
+    {
+      "name": "library_track_filter_anilist",
+      "value": "AniList"
+    },
+    {
+      "name": "pref_hide_nsfw",
+      "value": "隐藏 NSFW 图源"
+    },
+    {
+      "name": "pref_hide_nsfw_desc",
+      "value": "在浏览、最新聚合与全局搜索中隐藏成人向图源"
+    },
+    {
+      "name": "pref_auto_webtoon",
+      "value": "条漫自动检测"
+    },
+    {
+      "name": "pref_auto_webtoon_desc",
+      "value": "根据标题、标签或图源名称自动使用全宽条漫阅读模式"
+    },
+    {
+      "name": "reader_webtoon_on",
+      "value": "条漫：开"
+    },
+    {
+      "name": "reader_webtoon_off",
+      "value": "条漫：关"
+    },
+    {
+      "name": "pref_auto_update",
+      "value": "后台检查更新"
+    },
+    {
+      "name": "pref_auto_update_desc",
+      "value": "使用系统延迟任务定期拉取书架新章节（最少约 2 小时间隔）"
+    },
+    {
+      "name": "pref_auto_update_interval",
+      "value": "检查间隔（小时）"
+    },
+    {
+      "name": "track_settings_title",
+      "value": "追踪服务"
+    },
+    {
+      "name": "track_bind_title",
+      "value": "绑定追踪"
+    },
+    {
+      "name": "track_login",
+      "value": "登录"
+    },
+    {
+      "name": "track_logout",
+      "value": "退出"
+    },
+    {
+      "name": "track_not_logged_in",
+      "value": "未登录"
+    },
+    {
+      "name": "track_search_hint",
+      "value": "搜索漫画标题…"
+    },
+    {
+      "name": "track_search_action",
+      "value": "搜索"
+    },
+    {
+      "name": "track_search_empty",
+      "value": "无搜索结果，请尝试其他关键词"
+    },
+    {
+      "name": "detail_tracking",
+      "value": "追踪"
+    },
+    {
+      "name": "detail_add_tracking",
+      "value": "添加追踪"
+    },
+    {
+      "name": "detail_track_progress",
+      "value": "已读至第 %.0f 话"
+    },
+    {
+      "name": "reader_settings_title",
+      "value": "阅读器"
+    },
+    {
+      "name": "reader_settings_desc",
+      "value": "屏幕常亮、条漫检测与阅读背景"
+    },
+    {
+      "name": "reader_pref_keep_screen",
+      "value": "阅读时保持屏幕常亮"
+    },
+    {
+      "name": "reader_pref_keep_screen_desc",
+      "value": "在阅读器内防止自动息屏"
+    },
+    {
+      "name": "reader_pref_background",
+      "value": "阅读背景"
+    },
+    {
+      "name": "reader_bg_black",
+      "value": "黑色"
+    },
+    {
+      "name": "reader_bg_gray",
+      "value": "深灰"
+    },
+    {
+      "name": "reader_bg_white",
+      "value": "白色"
+    },
+    {
+      "name": "download_settings_title",
+      "value": "下载"
+    },
+    {
+      "name": "download_settings_desc",
+      "value": "控制章节离线下载行为"
+    },
+    {
+      "name": "download_pref_wifi_only",
+      "value": "仅 Wi‑Fi 下载"
+    },
+    {
+      "name": "download_pref_wifi_only_desc",
+      "value": "移动数据网络下禁止下载章节"
+    },
+    {
+      "name": "download_open_manager",
+      "value": "管理已下载章节"
+    },
+    {
+      "name": "download_clear_all",
+      "value": "清除全部下载"
+    },
+    {
+      "name": "library_settings_title",
+      "value": "书架"
+    },
+    {
+      "name": "library_settings_desc",
+      "value": "书架默认筛选与最新 Tab 聚合图源"
+    },
+    {
+      "name": "library_pref_default_view",
+      "value": "默认书架视图"
+    },
+    {
+      "name": "library_pref_default_view_desc",
+      "value": "打开书架时应用的动态筛选"
+    },
+    {
+      "name": "advanced_settings_title",
+      "value": "高级"
+    },
+    {
+      "name": "advanced_settings_desc",
+      "value": "内容过滤、后台任务与本地图源"
+    },
+    {
+      "name": "advanced_local_source",
+      "value": "本地图源目录"
+    },
+    {
+      "name": "advanced_clear_cbz_cache",
+      "value": "清理 CBZ 解压缓存"
+    },
+    {
+      "name": "about_title",
+      "value": "关于"
+    },
+    {
+      "name": "about_version",
+      "value": "版本"
+    },
+    {
+      "name": "about_upstream",
+      "value": "上游项目"
+    },
+    {
+      "name": "about_upstream_desc",
+      "value": "基于 TachiyomiSY（Mihon 分支）移植。图源与阅读逻辑参考上游开源实现。"
+    },
+    {
+      "name": "about_license",
+      "value": "许可证"
+    },
+    {
+      "name": "about_license_desc",
+      "value": "本项目遵循 Apache License 2.0，与上游 TachiyomiSY 保持一致。"
+    }
+  ]
+}

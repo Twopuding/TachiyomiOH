@@ -1,0 +1,56 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\Twopudding\\.ohos\\config\\default_TachiyomiOH_tquHFpJg5BVMmP6Q-QYYeyXTmJoLrzNtkDNGmhhMwtA=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B2C50FC1E86259799DFCA749E92B53F9D50C5B76508E25190B047D0A318EA8E03E27488258AADF7",
+          "profile": "C:\\Users\\Twopudding\\.ohos\\config\\default_TachiyomiOH_tquHFpJg5BVMmP6Q-QYYeyXTmJoLrzNtkDNGmhhMwtA=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\Twopudding\\.ohos\\config\\default_TachiyomiOH_tquHFpJg5BVMmP6Q-QYYeyXTmJoLrzNtkDNGmhhMwtA=.p12",
+          "storePassword": "0000001BB05196241D9F5C70AD9055A0520136F2B024C8BE9047A468AD8783FC8EFB95CF2ED786A7CC2F4C"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "6.1.0(23)",
+        "compatibleSdkVersion": "6.1.0(23)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug",
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

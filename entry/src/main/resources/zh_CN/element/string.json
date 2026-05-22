@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "TachiyomiOH 主模块"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "TachiyomiOH"
+    },
+    {
+      "name": "app_display_name",
+      "value": "TachiyomiOH"
+    },
+    {
+      "name": "app_tagline",
+      "value": "基于 TachiyomiSY 的鸿蒙漫画阅读器"
+    },
+    {
+      "name": "tab_library",
+      "value": "书架"
+    },
+    {
+      "name": "tab_latest",
+      "value": "最新"
+    },
+    {
+      "name": "tab_browse",
+      "value": "浏览"
+    },
+    {
+      "name": "tab_updates",
+      "value": "更新"
+    },
+    {
+      "name": "tab_history",
+      "value": "历史"
+    },
+    {
+      "name": "tab_more",
+      "value": "更多"
+    },
+    {
+      "name": "reader_settings_title",
+      "value": "阅读器"
+    },
+    {
+      "name": "download_settings_title",
+      "value": "下载"
+    },
+    {
+      "name": "library_settings_title",
+      "value": "书架"
+    },
+    {
+      "name": "advanced_settings_title",
+      "value": "高级"
+    },
+    {
+      "name": "about_title",
+      "value": "关于"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/browse/SourceBrowsePage",
+    "pages/browse/GlobalSearchPage",
+    "pages/manga/MangaDetailPage",
+    "pages/reader/ReaderPage",
+    "pages/downloads/DownloadsPage",
+    "pages/backup/BackupPage",
+    "pages/local/LocalSourcePage",
+    "pages/track/TrackSettingsPage",
+    "pages/track/TrackBindPage",
+    "pages/settings/ReaderSettingsPage",
+    "pages/settings/DownloadSettingsPage",
+    "pages/settings/LibrarySettingsPage",
+    "pages/settings/AdvancedSettingsPage",
+    "pages/settings/AboutPage"
+  ]
+}

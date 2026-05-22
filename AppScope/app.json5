@@ -1,0 +1,11 @@
+{
+  "app": {
+    "bundleName": "com.twopudding.tachiyomioh",
+    "vendor": "Twopudding",
+    "versionCode": 1000000,
+    "versionName": "0.1.0-alpha",
+    "buildVersion": "1",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}
