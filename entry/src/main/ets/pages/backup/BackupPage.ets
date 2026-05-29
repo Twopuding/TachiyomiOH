@@ -1,7 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { SafeAreaInsets } from '../../common/SafeAreaInsets';
 import { MangaRepository } from '../../repository/MangaRepository';
 
@@ -13,7 +12,6 @@ export struct BackupPage {
   @State busy: boolean = false;
   @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     SafeAreaInsets.refreshFromContext(getContext(this));
@@ -198,7 +196,8 @@ export struct BackupPage {
       }
       .scrollBar(BarState.Off)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.backup_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.backup_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
     .padding({ top: SafeAreaInsets.topInsetVp(this.statusBarHeightVp) })
   }

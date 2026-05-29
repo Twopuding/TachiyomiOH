@@ -1,7 +1,6 @@
 import router from '@ohos.router';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { SettingToggleRow } from '../../components/SettingToggleRow';
 
@@ -13,7 +12,6 @@ export struct DownloadSettingsPage {
   @State statusMessage: string = '';
   @State busy: boolean = false;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     this.wifiOnly = this.repository.getWifiOnlyDownloads();
@@ -120,7 +118,8 @@ export struct DownloadSettingsPage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.download_settings_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.download_settings_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
   }
 }

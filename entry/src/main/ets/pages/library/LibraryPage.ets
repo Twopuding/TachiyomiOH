@@ -23,6 +23,8 @@ import { LibraryTrackFilter, LibraryViewFilter } from '../../common/AppPreferenc
 import { TrackIds } from '../../model/TrackConstants';
 import { TrackService, TrackerLoginState } from '../../track/TrackService';
 import { HistoryEntry } from '../../repository/MangaRepository';
+import { LibrarySearchEngine } from '../../service/LibrarySearchEngine';
+import { MangaTrack } from '../../model/MangaTrack';
 
 
 
@@ -57,6 +59,8 @@ export struct LibraryPage {
   @StorageLink(SafeAreaInsets.NAVIGATION_BAR_HEIGHT_VP) navigationBarHeightVp: number = 0;
 
   private repository: MangaRepository = MangaRepository.getInstance();
+  private librarySearchEngine: LibrarySearchEngine = new LibrarySearchEngine();
+  private tracksByMangaId: Map<number, MangaTrack[]> = new Map();
 
   private navEffect = MaterialEffectHelper.getNavigationEffect();
   private listScroller: Scroller = new Scroller();
@@ -94,6 +98,7 @@ export struct LibraryPage {
       this.trackerLogins = await TrackService.getInstance().getLoginStates();
 
       this.mangaList = await this.repository.getLibraryManga(this.selectedCategoryId);
+      this.tracksByMangaId = await this.repository.getAllTracksGroupedByMangaId();
 
       this.continueEntry = await this.repository.getContinueReadingEntry();
 
@@ -287,23 +292,15 @@ export struct LibraryPage {
 
 
   private getFilteredManga(): Manga[] {
-
     if (this.searchQuery.trim().length === 0) {
-
       return this.mangaList;
-
     }
-
-    const query = this.searchQuery.toLowerCase();
-
-    return this.mangaList.filter((manga: Manga) =>
-
-      manga.title.toLowerCase().includes(query) ||
-
-      manga.author.toLowerCase().includes(query)
-
+    return this.librarySearchEngine.filterMangaList(
+      this.mangaList,
+      this.searchQuery,
+      this.tracksByMangaId,
+      this.trackerLogins
     );
-
   }
 
 

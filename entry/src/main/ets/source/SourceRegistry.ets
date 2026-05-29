@@ -3,8 +3,9 @@ import { SourceIds } from './SourceIds';
 import { MangaSource } from './MangaSource';
 import { CopyMangaSource } from './copymanga/CopyMangaSource';
 import { MangaDexSource } from './mangadex/MangaDexSource';
-import { StubMangaSource } from './StubMangaSource';
 import { LocalMangaSource } from './local/LocalMangaSource';
+import { VomicSource } from './vomic/VomicSource';
+import { BaoziSource } from './baozi/BaoziSource';
 
 /**
  * Registry of built-in sources (Phase 5 builtin repository).
@@ -18,22 +19,8 @@ export class SourceRegistry {
     this.register(new LocalMangaSource());
     this.register(new CopyMangaSource());
     this.register(new MangaDexSource());
-    this.register(new StubMangaSource(
-      SourceIds.VOMIC,
-      'vomic+',
-      'zh',
-      'https://vomicmh.com/',
-      'eu.kanade.tachiyomi.extension.zh.vomicmh',
-      'vomic 图源将在后续版本移植'
-    ));
-    this.register(new StubMangaSource(
-      SourceIds.BAOZI,
-      '包子漫画+',
-      'zh',
-      'https://www.baozimh.com/',
-      'eu.kanade.tachiyomi.extension.zh.baozimanhuaplus',
-      '包子漫画图源将在后续版本移植'
-    ));
+    this.register(new VomicSource());
+    this.register(new BaoziSource());
   }
 
   static getInstance(): SourceRegistry {

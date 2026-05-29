@@ -1,7 +1,6 @@
 import router from '@ohos.router';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { SafeAreaInsets } from '../../common/SafeAreaInsets';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { GlobalSearchResult } from '../../repository/SourceCatalogService';
@@ -9,6 +8,10 @@ import { MangaCatalogItem } from '../../source/MangaCatalogItem';
 import { Manga, createManga } from '../../model/Manga';
 import { MangaCoverCard } from '../../components/MangaCoverCard';
 import { EmptyStateView } from '../../components/EmptyStateView';
+
+interface GlobalSearchParams {
+  initialQuery?: string;
+}
 
 @Entry
 @Component
@@ -19,10 +22,14 @@ export struct GlobalSearchPage {
   @State errorMessage: string = '';
   @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     SafeAreaInsets.refreshFromContext(getContext(this));
+    const params = router.getParams() as GlobalSearchParams;
+    if (params.initialQuery !== undefined && params.initialQuery.trim().length > 0) {
+      this.searchQuery = params.initialQuery.trim();
+      this.runSearch();
+    }
   }
 
   private async runSearch(): Promise<void> {
@@ -154,7 +161,8 @@ export struct GlobalSearchPage {
       .height('100%')
       .padding({ left: 16, right: 16, top: 8, bottom: 24 })
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.browse_global_search'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.browse_global_search')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
     .padding({ top: SafeAreaInsets.topInsetVp(this.statusBarHeightVp) })
   }

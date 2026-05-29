@@ -14,6 +14,11 @@ export class Chapter {
   lastPageRead: number = 0;
 }
 
+/** @see TachiyomiSY Chapter.isRecognizedNumber */
+export function isRecognizedChapterNumber(chapterNumber: number): boolean {
+  return chapterNumber >= 0;
+}
+
 export function createChapter(
   id: number,
   mangaId: number,

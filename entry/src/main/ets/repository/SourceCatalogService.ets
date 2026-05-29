@@ -6,7 +6,8 @@ import { StubMangaSource } from '../source/StubMangaSource';
 import { SourceIds } from '../source/SourceIds';
 import { LocalSourceRepository } from './LocalSourceRepository';
 import { CopyMangaSource } from '../source/copymanga/CopyMangaSource';
-import { CopyMangaFilterState } from '../source/copymanga/CopyMangaFilters';
+import { CopyMangaFilterOption, CopyMangaFilterState } from '../source/copymanga/CopyMangaFilters';
+import { GenreSearchPlan } from '../model/GenreSearchPlan';
 
 export class SourceCatalogService {
   private static instance: SourceCatalogService | null = null;
@@ -91,6 +92,53 @@ export class SourceCatalogService {
   async fetchPageList(sourceId: number, chapterUrl: string): Promise<string[]> {
     const source = this.requireAvailable(sourceId);
     return await source.fetchPageList(chapterUrl);
+  }
+
+  /**
+   * @see TachiyomiSY BrowseSourceScreenModel.searchGenre
+   */
+  async buildGenreSearchPlan(sourceId: number, genreName: string): Promise<GenreSearchPlan> {
+    const plan = new GenreSearchPlan();
+    const trimmed = genreName.trim();
+    plan.query = trimmed;
+    const copySource = this.getCopyMangaSource(sourceId);
+    if (copySource === null) {
+      return plan;
+    }
+    const filters = copySource.createDefaultFilters();
+    await copySource.loadThemeOptions(filters);
+    if (this.applyGenreToCopyMangaFilters(filters, trimmed)) {
+      plan.copyMangaFilters = filters;
+      plan.useCategoryBrowse = true;
+      plan.query = '';
+      return plan;
+    }
+    plan.copyMangaFilters = filters;
+    return plan;
+  }
+
+  private applyGenreToCopyMangaFilters(filters: CopyMangaFilterState, genreName: string): boolean {
+    const lower = genreName.toLowerCase();
+    const themeIndex = this.findFilterOptionIndex(filters.themeOptions, lower);
+    if (themeIndex >= 0) {
+      filters.themeIndex = themeIndex;
+      return true;
+    }
+    const topIndex = this.findFilterOptionIndex(CopyMangaFilterState.topOptions(), lower);
+    if (topIndex >= 0) {
+      filters.topIndex = topIndex;
+      return true;
+    }
+    return false;
+  }
+
+  private findFilterOptionIndex(options: CopyMangaFilterOption[], lower: string): number {
+    for (let i = 0; i < options.length; i++) {
+      if (options[i].label.toLowerCase() === lower) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   async globalSearch(sourceIds: number[], query: string, page: number): Promise<GlobalSearchResult[]> {

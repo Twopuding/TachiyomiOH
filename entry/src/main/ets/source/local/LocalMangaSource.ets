@@ -8,6 +8,7 @@ import { LocalMangaScanner } from './LocalMangaScanner';
 import { LocalUrl } from './LocalUrl';
 import { LocalFileHelper } from './LocalFileHelper';
 import { LocalArchiveHelper } from './LocalArchiveHelper';
+import { LocalEpubHelper } from './LocalEpubHelper';
 
 /**
  * Built-in local manga source: folder library + CBZ/ZIP archives.
@@ -66,7 +67,7 @@ export class LocalMangaSource implements MangaSource {
         LocalUrl.manga(entry.title),
         SourceIds.LOCAL,
         SourceIds.LOCAL_NAME,
-        entry.type === 'cbz' ? 'CBZ 压缩包' : '文件夹'
+        entry.type === 'cbz' ? 'CBZ 压缩包' : entry.type === 'epub' ? 'EPUB 电子书' : '文件夹'
       ));
     }
     const pageResult = new MangaCatalogPage();
@@ -92,7 +93,9 @@ export class LocalMangaSource implements MangaSource {
       LocalUrl.manga(entry.title),
       SourceIds.LOCAL,
       SourceIds.LOCAL_NAME,
-      entry.type === 'cbz' ? `压缩包：${LocalFileHelper.fileName(entry.path)}` : entry.path
+      entry.type === 'cbz' ? `压缩包：${LocalFileHelper.fileName(entry.path)}`
+        : entry.type === 'epub' ? `EPUB：${LocalFileHelper.fileName(entry.path)}`
+        : entry.path
     );
   }
 
@@ -143,6 +146,9 @@ export class LocalMangaSource implements MangaSource {
     }
     if (target.type === 'cbz') {
       return await LocalArchiveHelper.getInstance().getPagePaths(target.path);
+    }
+    if (target.type === 'epub') {
+      return await LocalEpubHelper.getInstance().getPagePaths(target.path);
     }
     const images = LocalFileHelper.listImagesInDir(target.path);
     return images.map((p: string) => LocalFileHelper.toFileUri(p));

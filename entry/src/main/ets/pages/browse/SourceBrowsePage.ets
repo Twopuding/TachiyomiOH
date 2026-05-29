@@ -1,8 +1,6 @@
 import router from '@ohos.router';
 import { HdsNavigation, HdsNavigationBadgeIconOptions } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
-import { SafeAreaInsets } from '../../common/SafeAreaInsets';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { SavedSearch } from '../../model/SavedSearch';
 import { MangaCatalogItem, MangaCatalogPage } from '../../source/MangaCatalogItem';
@@ -15,6 +13,10 @@ import { CopyMangaFilterOption, CopyMangaFilterState } from '../../source/copyma
 interface SourceBrowseParams {
   sourceId?: number;
   sourceName?: string;
+  /** Plain text search on open. */
+  initialQuery?: string;
+  /** Tag/genre search (filter when possible). @see TachiyomiSY searchGenre */
+  genreSearch?: string;
 }
 
 @Entry
@@ -33,12 +35,9 @@ export struct SourceBrowsePage {
   @State showFilterPanel: boolean = false;
   @State supportsFilters: boolean = false;
   @State copyMangaFilters: CopyMangaFilterState = new CopyMangaFilterState();
-  @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
-    SafeAreaInsets.refreshFromContext(getContext(this));
     const params = router.getParams() as SourceBrowseParams;
     if (params.sourceId !== undefined) {
       this.sourceId = params.sourceId;
@@ -61,8 +60,36 @@ export struct SourceBrowsePage {
       this.errorMessage = unavailable;
       return;
     }
-    this.loadPage(1, false);
+    if (params.genreSearch !== undefined && params.genreSearch.trim().length > 0) {
+      this.applyGenreSearch(params.genreSearch.trim());
+    } else if (params.initialQuery !== undefined && params.initialQuery.trim().length > 0) {
+      this.searchQuery = params.initialQuery.trim();
+      this.loadPage(1, false);
+    } else {
+      this.loadPage(1, false);
+    }
     this.loadSavedSearches();
+  }
+
+  private async applyGenreSearch(genreName: string): Promise<void> {
+    try {
+      const plan = await this.repository.buildGenreSearchPlan(this.sourceId, genreName);
+      if (plan.copyMangaFilters !== null) {
+        this.copyMangaFilters = plan.copyMangaFilters.clone();
+      }
+      if (plan.useCategoryBrowse) {
+        this.browseMode = 2;
+        this.searchQuery = '';
+      } else {
+        this.searchQuery = plan.query;
+        this.browseMode = 0;
+      }
+      this.loadPage(1, false);
+    } catch (err) {
+      this.errorMessage = err instanceof Error ? err.message : String(err);
+      this.searchQuery = genreName;
+      this.loadPage(1, false);
+    }
   }
 
   private async loadSavedSearches(): Promise<void> {
@@ -489,13 +516,12 @@ export struct SourceBrowsePage {
       .height('100%')
       .padding({ left: 16, right: 16, top: 8, bottom: 24 })
     }
-    .titleBar(HdsNavigationHelper.createTitleBar(
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar(
       this.sourceName.length > 0 ? this.sourceName : $r('app.string.tab_browse'),
-      this.navEffect,
       this.buildTitleMenuItems()
     ))
     .titleMode(HdsNavigationHelper.tabTitleMode())
-    .padding({ top: SafeAreaInsets.topInsetVp(this.statusBarHeightVp) })
   }
 
   private buildTitleMenuItems(): HdsNavigationBadgeIconOptions[] {
@@ -506,6 +532,9 @@ export struct SourceBrowsePage {
       }));
     }
     if (this.supportsFilters) {
+      items.push(HdsNavigationHelper.createMenuItem($r('sys.symbol.gearshape'), () => {
+        router.pushUrl({ url: 'pages/browse/CopyMangaSettingsPage' });
+      }));
       items.push(HdsNavigationHelper.createMenuItem($r('sys.symbol.line_3_horizontal'), () => {
         this.showFilterPanel = !this.showFilterPanel;
       }));

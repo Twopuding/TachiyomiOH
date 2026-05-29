@@ -38,7 +38,8 @@ export class AppPreferences {
   private static instance: AppPreferences | null = null;
   private prefs: preferences.Preferences | null = null;
   private initPromise: Promise<void> | null = null;
-  hideNsfw: boolean = true;
+  /** @see TachiyomiSY SourcePreferences.showNsfwSource (default true → do not hide) */
+  hideNsfw: boolean = false;
   libraryViewFilter: LibraryViewFilter = LibraryViewFilter.ALL;
   libraryTrackFilter: LibraryTrackFilter = LibraryTrackFilter.ALL;
   latestSourceIds: number[] = [];
@@ -63,7 +64,7 @@ export class AppPreferences {
 
   private async doInit(context: common.Context): Promise<void> {
     this.prefs = await preferences.getPreferences(context, PREFS_NAME);
-    this.hideNsfw = await this.prefs.get(KEY_HIDE_NSFW, true) as boolean;
+    this.hideNsfw = await this.prefs.get(KEY_HIDE_NSFW, false) as boolean;
     const filterVal = await this.prefs.get(KEY_LIBRARY_FILTER, LibraryViewFilter.ALL) as number;
     this.libraryViewFilter = filterVal as LibraryViewFilter;
     const trackFilterVal = await this.prefs.get(KEY_LIBRARY_TRACK_FILTER, LibraryTrackFilter.ALL) as number;
@@ -102,23 +103,36 @@ export class AppPreferences {
     await this.saveIdList(KEY_LATEST_SOURCES, this.latestSourceIds);
   }
 
-  async toggleLatestSource(sourceId: number, allEligibleIds: number[]): Promise<void> {
-    if (this.latestSourceIds.length === 0) {
-      const next: number[] = [];
-      for (let i = 0; i < allEligibleIds.length; i++) {
-        if (allEligibleIds[i] !== sourceId) {
-          next.push(allEligibleIds[i]);
+  /**
+   * Persist latest-feed source selection. Empty list = all picker sources on;
+   * non-empty list = whitelist of enabled source ids.
+   * @param pickerSourceIds Must match the sources shown in the picker UI.
+   */
+  async setLatestSourceSelected(sourceId: number, selected: boolean, pickerSourceIds: number[]): Promise<void> {
+    if (selected) {
+      if (this.latestSourceIds.length === 0) {
+        return;
+      }
+      const idx = this.latestSourceIds.indexOf(sourceId);
+      if (idx < 0) {
+        this.latestSourceIds.push(sourceId);
+        if (this.latestSourceIds.length >= pickerSourceIds.length) {
+          this.latestSourceIds = [];
         }
       }
-      this.latestSourceIds = next;
     } else {
-      const idx = this.latestSourceIds.indexOf(sourceId);
-      if (idx >= 0) {
-        this.latestSourceIds.splice(idx, 1);
+      if (this.latestSourceIds.length === 0) {
+        const next: number[] = [];
+        for (let i = 0; i < pickerSourceIds.length; i++) {
+          if (pickerSourceIds[i] !== sourceId) {
+            next.push(pickerSourceIds[i]);
+          }
+        }
+        this.latestSourceIds = next;
       } else {
-        this.latestSourceIds.push(sourceId);
-        if (this.latestSourceIds.length >= allEligibleIds.length) {
-          this.latestSourceIds = [];
+        const idx = this.latestSourceIds.indexOf(sourceId);
+        if (idx >= 0) {
+          this.latestSourceIds.splice(idx, 1);
         }
       }
     }

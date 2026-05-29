@@ -58,7 +58,7 @@
     },
     {
       "name": "library_search_hint",
-      "value": "搜索书架中的漫画..."
+      "value": "搜索：标题、作者、标签、追踪；支持 -排除、命名空间:标签、id:123"
     },
     {
       "name": "library_empty_title",
@@ -163,6 +163,98 @@
     {
       "name": "source_filter_hint",
       "value": "分类筛选在搜索为空时生效；有搜索词时仅「搜索范围」生效"
+    },
+    {
+      "name": "copymanga_settings_title",
+      "value": "拷贝漫画设置"
+    },
+    {
+      "name": "copymanga_settings_desc",
+      "value": "与 copymanga-copy20 插件设置对齐：API 域名与阅读图片分辨率。"
+    },
+    {
+      "name": "copymanga_api_domain",
+      "value": "API 域名"
+    },
+    {
+      "name": "copymanga_api_domain_hint",
+      "value": "连接不稳定时可切换；标为「失效」的域名不推荐；大陆专线为 copy20.com。"
+    },
+    {
+      "name": "copymanga_resolution",
+      "value": "图片分辨率（像素）"
+    },
+    {
+      "name": "copymanga_resolution_hint",
+      "value": "仅影响新加载的章节页；已缓存章节需清除缓存后生效。"
+    },
+    {
+      "name": "copymanga_app_version",
+      "value": "App 版本请求头"
+    },
+    {
+      "name": "copymanga_login_search",
+      "value": "登录状态下搜索漫画"
+    },
+    {
+      "name": "copymanga_login_search_desc",
+      "value": "需先登录；在其他设备重新登录会使此处失效"
+    },
+    {
+      "name": "copymanga_show_sc_title",
+      "value": "标题与简介转简体中文"
+    },
+    {
+      "name": "copymanga_show_sc_title_desc",
+      "value": "修改后已添加漫画需迁移才能更新标题"
+    },
+    {
+      "name": "copymanga_chapter_comments",
+      "value": "章末吐槽页"
+    },
+    {
+      "name": "copymanga_chapter_comments_desc",
+      "value": "已加载章节需清除章节缓存后生效"
+    },
+    {
+      "name": "copymanga_hide_default_group",
+      "value": "隐藏默认连载章节"
+    },
+    {
+      "name": "copymanga_hide_default_group_desc",
+      "value": "每行一个作品名（须与书架中一致）；填写后检查更新时跳过默认「连载」分组"
+    },
+    {
+      "name": "copymanga_open_login",
+      "value": "登录账号"
+    },
+    {
+      "name": "copymanga_logged_in",
+      "value": "已登录"
+    },
+    {
+      "name": "copymanga_not_logged_in",
+      "value": "未登录"
+    },
+    {
+      "name": "copymanga_login_title",
+      "value": "拷贝漫画登录"
+    },
+    {
+      "name": "copymanga_login_hint",
+      "value": "在网页中登录后，点击下方按钮同步登录状态"
+    },
+    {
+      "name": "copymanga_login_confirm",
+      "value": "同步登录"
+    },
+    {
+      "name": "copymanga_login_logout",
+      "value": "退出"
+    },
+    {
+      "name": "copymanga_roast_title",
+      "value": "章节吐槽"
     },
     {
       "name": "source_sort_asc",
@@ -606,7 +698,15 @@
     },
     {
       "name": "reader_settings_desc",
-      "value": "屏幕常亮、条漫检测与阅读背景"
+      "value": "阅读模式、超分、预加载、自动滚动、条漫与背景"
+    },
+    {
+      "name": "reader_pref_super_resolution",
+      "value": "鸿蒙图片超分"
+    },
+    {
+      "name": "reader_pref_super_resolution_desc",
+      "value": "高质量插值并按原图分辨率解码，提升低清页清晰度，可能增加内存与耗电"
     },
     {
       "name": "reader_pref_keep_screen",
@@ -631,6 +731,46 @@
     {
       "name": "reader_bg_white",
       "value": "白色"
+    },
+    {
+      "name": "reader_pref_horizontal",
+      "value": "横向翻页"
+    },
+    {
+      "name": "reader_pref_horizontal_desc",
+      "value": "使用左右滑动翻页（条漫仍建议纵向）"
+    },
+    {
+      "name": "reader_pref_preload",
+      "value": "页面预加载"
+    },
+    {
+      "name": "reader_pref_autoscroll",
+      "value": "自动滚动"
+    },
+    {
+      "name": "reader_pref_autoscroll_desc",
+      "value": "纵向阅读时按间隔自动翻页，0 为关闭"
+    },
+    {
+      "name": "reader_autoscroll_on",
+      "value": "自动滚动：开"
+    },
+    {
+      "name": "reader_autoscroll_off",
+      "value": "自动滚动"
+    },
+    {
+      "name": "track_kitsu_login_title",
+      "value": "登录 Kitsu"
+    },
+    {
+      "name": "track_kitsu_username",
+      "value": "用户名"
+    },
+    {
+      "name": "track_kitsu_password",
+      "value": "密码"
     },
     {
       "name": "download_settings_title",
@@ -678,7 +818,91 @@
     },
     {
       "name": "advanced_settings_desc",
-      "value": "内容过滤、后台任务与本地图源"
+      "value": "安全、内容过滤、后台任务与本地图源"
+    },
+    {
+      "name": "biometric_permission",
+      "value": "用于应用锁生物识别与设备密码验证"
+    },
+    {
+      "name": "privacy_window_permission",
+      "value": "用于隐私界面防截屏与任务预览隐藏"
+    },
+    {
+      "name": "pref_security",
+      "value": "安全"
+    },
+    {
+      "name": "pref_security_summary",
+      "value": "全屏防窥屏、隐藏通知内容"
+    },
+    {
+      "name": "pref_category_advanced_general",
+      "value": "常规"
+    },
+    {
+      "name": "lock_with_biometrics",
+      "value": "应用锁"
+    },
+    {
+      "name": "lock_with_biometrics_desc",
+      "value": "使用指纹、人脸或锁屏密码解锁应用"
+    },
+    {
+      "name": "lock_with_biometrics_unavailable",
+      "value": "请先在系统设置中开启锁屏密码或生物识别"
+    },
+    {
+      "name": "lock_when_idle",
+      "value": "切后台时锁定"
+    },
+    {
+      "name": "lock_always",
+      "value": "始终开启"
+    },
+    {
+      "name": "lock_never",
+      "value": "关闭"
+    },
+    {
+      "name": "hide_notification_content",
+      "value": "隐藏通知内容"
+    },
+    {
+      "name": "hide_notification_content_desc",
+      "value": "在系统通知中隐藏漫画标题等敏感信息"
+    },
+    {
+      "name": "secure_screen",
+      "value": "隐私界面"
+    },
+    {
+      "name": "secure_screen_summary",
+      "value": "阻止截屏，并在切换后台时隐藏预览图"
+    },
+    {
+      "name": "fullscreen_privacy_title",
+      "value": "全屏防窥屏"
+    },
+    {
+      "name": "fullscreen_privacy_summary",
+      "value": "鸿蒙窗口隐私模式：全应用禁止截屏与录屏，多任务界面不显示内容"
+    },
+    {
+      "name": "unlock_app_title",
+      "value": "解锁 TachiyomiOH"
+    },
+    {
+      "name": "unlock_app_hint",
+      "value": "使用指纹、人脸或锁屏密码验证身份"
+    },
+    {
+      "name": "unlock_app_action",
+      "value": "解锁"
+    },
+    {
+      "name": "unlock_app_verifying",
+      "value": "验证中…"
     },
     {
       "name": "advanced_local_source",
@@ -711,6 +935,226 @@
     {
       "name": "about_license_desc",
       "value": "本项目遵循 Apache License 2.0，与上游 TachiyomiSY 保持一致。"
+    },
+    {
+      "name": "action_save",
+      "value": "保存"
+    },
+    {
+      "name": "action_saving",
+      "value": "保存中…"
+    },
+    {
+      "name": "action_search",
+      "value": "搜索"
+    },
+    {
+      "name": "action_share",
+      "value": "分享"
+    },
+    {
+      "name": "action_edit_info",
+      "value": "编辑信息"
+    },
+    {
+      "name": "action_migrate",
+      "value": "迁移"
+    },
+    {
+      "name": "action_merge",
+      "value": "合并"
+    },
+    {
+      "name": "action_merge_settings",
+      "value": "合并设置"
+    },
+    {
+      "name": "merge_pick_source",
+      "value": "选择要合并的图源"
+    },
+    {
+      "name": "merge_settings_title",
+      "value": "合并设置"
+    },
+    {
+      "name": "merge_info_manga",
+      "value": "信息来源"
+    },
+    {
+      "name": "merge_chapter_updates",
+      "value": "拉取章节更新"
+    },
+    {
+      "name": "merge_download_chapters",
+      "value": "下载新章节"
+    },
+    {
+      "name": "merge_remove_source",
+      "value": "移除此图源"
+    },
+    {
+      "name": "merge_chapter_sort",
+      "value": "章节去重模式"
+    },
+    {
+      "name": "merge_sort_none",
+      "value": "不去重"
+    },
+    {
+      "name": "merge_sort_priority",
+      "value": "按优先级"
+    },
+    {
+      "name": "merge_merged_label",
+      "value": "已合并多图源"
+    },
+    {
+      "name": "az_recommends",
+      "value": "查看推荐"
+    },
+    {
+      "name": "edit_info_title",
+      "value": "标题"
+    },
+    {
+      "name": "edit_info_author",
+      "value": "作者"
+    },
+    {
+      "name": "edit_info_artist",
+      "value": "绘者"
+    },
+    {
+      "name": "edit_info_cover_url",
+      "value": "封面 URL"
+    },
+    {
+      "name": "edit_info_description",
+      "value": "简介"
+    },
+    {
+      "name": "edit_info_genre",
+      "value": "标签"
+    },
+    {
+      "name": "edit_info_genre_hint",
+      "value": "多个标签用逗号分隔"
+    },
+    {
+      "name": "edit_info_status",
+      "value": "连载状态"
+    },
+    {
+      "name": "edit_info_reset_info",
+      "value": "重置信息"
+    },
+    {
+      "name": "edit_info_reset_tags",
+      "value": "重置标签"
+    },
+    {
+      "name": "manga_status_unknown",
+      "value": "未知"
+    },
+    {
+      "name": "manga_status_ongoing",
+      "value": "连载中"
+    },
+    {
+      "name": "manga_status_completed",
+      "value": "已完结"
+    },
+    {
+      "name": "manga_status_licensed",
+      "value": "已授权"
+    },
+    {
+      "name": "manga_status_publishing_finished",
+      "value": "出版完结"
+    },
+    {
+      "name": "manga_status_cancelled",
+      "value": "已取消"
+    },
+    {
+      "name": "manga_status_on_hiatus",
+      "value": "休刊"
+    },
+    {
+      "name": "recommends_empty_title",
+      "value": "暂无推荐"
+    },
+    {
+      "name": "recommends_empty_desc",
+      "value": "登录追踪服务后可查看社区推荐"
+    },
+    {
+      "name": "recommends_section_empty",
+      "value": "该来源暂无推荐结果"
+    },
+    {
+      "name": "migrate_empty_title",
+      "value": "无可迁移漫画"
+    },
+    {
+      "name": "migrate_empty_desc",
+      "value": "书架中需有已添加的漫画才能进行图源迁移"
+    },
+    {
+      "name": "migrate_pick_target",
+      "value": "选择目标图源"
+    },
+    {
+      "name": "migrate_search_hint",
+      "value": "在目标图源中搜索对应作品…"
+    },
+    {
+      "name": "migration_dialog_title",
+      "value": "选择需要迁移的数据"
+    },
+    {
+      "name": "migration_copy",
+      "value": "共存"
+    },
+    {
+      "name": "migration_replace",
+      "value": "迁移"
+    },
+    {
+      "name": "migration_config",
+      "value": "迁移选项"
+    },
+    {
+      "name": "migration_config_data_header",
+      "value": "默认迁移数据"
+    },
+    {
+      "name": "migration_flag_chapters",
+      "value": "章节"
+    },
+    {
+      "name": "migration_flag_categories",
+      "value": "分类"
+    },
+    {
+      "name": "migration_flag_custom_cover",
+      "value": "自定义封面"
+    },
+    {
+      "name": "migration_flag_notes",
+      "value": "笔记"
+    },
+    {
+      "name": "migration_flag_remove_downloads",
+      "value": "删除已下载"
+    },
+    {
+      "name": "detail_tags",
+      "value": "标签"
+    },
+    {
+      "name": "action_copy",
+      "value": "复制到剪贴板"
     }
   ]
 }

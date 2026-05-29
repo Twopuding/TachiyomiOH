@@ -1,13 +1,11 @@
 import { bundleManager } from '@kit.AbilityKit';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 
 @Entry
 @Component
 export struct AboutPage {
   @State versionName: string = '0.1.0-alpha';
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     this.loadVersion();
@@ -103,7 +101,8 @@ export struct AboutPage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.about_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.about_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
   }
 }

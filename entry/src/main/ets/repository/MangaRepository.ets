@@ -1,12 +1,21 @@
 import { common } from '@kit.AbilityKit';
 import { AppConstants } from '../common/AppConstants';
 import { AppPreferences, LibraryTrackFilter, LibraryViewFilter } from '../common/AppPreferences';
+import { SecurityPreferences } from '../common/SecurityPreferences';
 import { TrackIds } from '../model/TrackConstants';
 import { ReaderPreferences } from '../common/ReaderPreferences';
 import { DownloadPreferences } from '../common/DownloadPreferences';
 import { LocalArchiveHelper } from '../source/local/LocalArchiveHelper';
 import { MangaDatabase } from '../database/MangaDatabase';
-import { Manga, extractRemoteUrl } from '../model/Manga';
+import {
+  Manga,
+  applyCustomMangaOverlay,
+  captureMangaOgFields,
+  extractRemoteUrl,
+  isLocalManga
+} from '../model/Manga';
+import { createCustomMangaInfo } from '../model/CustomMangaInfo';
+import { CustomMangaRepository } from './CustomMangaRepository';
 import { Chapter, createChapter } from '../model/Chapter';
 import { History } from '../model/History';
 import { SavedSearch } from '../model/SavedSearch';
@@ -16,6 +25,8 @@ import { MangaCatalogPage } from '../source/MangaCatalogItem';
 import { SourceChapter } from '../source/SourceChapter';
 import { GlobalSearchResult, SourceCatalogService } from './SourceCatalogService';
 import { SourcePreferencesRepository } from './SourcePreferencesRepository';
+import { CopyMangaPreferencesRepository } from './CopyMangaPreferencesRepository';
+import { CopyMangaChineseConverter } from '../source/copymanga/CopyMangaChineseConverter';
 import { SourceRegistry } from '../source/SourceRegistry';
 import { LibraryCategory } from '../model/LibraryCategory';
 import { LibraryUpdateProgress, LibraryUpdateResult, LibraryUpdateService } from '../service/LibraryUpdateService';
@@ -33,6 +44,11 @@ import { LibraryUpdateScheduler } from '../service/LibraryUpdateScheduler';
 import { TrackService } from '../track/TrackService';
 import { MangaTrack } from '../model/MangaTrack';
 import { TrackSearchResult } from '../model/MangaTrack';
+import { SourceLibraryCount } from '../model/SourceLibraryCount';
+import { GenreSearchPlan } from '../model/GenreSearchPlan';
+import { MangaMergeService } from '../service/MangaMergeService';
+import { MergedMangaData } from '../model/MergedMangaReference';
+import { SourceIds } from '../source/SourceIds';
 
 export interface HistoryEntry {
   history: History;
@@ -45,6 +61,7 @@ export class MangaRepository {
   private database: MangaDatabase = MangaDatabase.getInstance();
   private catalogService: SourceCatalogService = SourceCatalogService.getInstance();
   private sourcePrefs: SourcePreferencesRepository = SourcePreferencesRepository.getInstance();
+  private customMangaRepo: CustomMangaRepository = CustomMangaRepository.getInstance();
   private initPromise: Promise<void> | null = null;
 
   static getInstance(): MangaRepository {
@@ -64,6 +81,7 @@ export class MangaRepository {
 
   private async doInit(context: common.Context): Promise<void> {
     await this.database.init(context);
+    await this.customMangaRepo.init(context);
     await this.database.ensureDefaultCategories();
     DownloadStorage.getInstance().init(context);
     await LocalSourceRepository.getInstance().init(context);
@@ -71,16 +89,34 @@ export class MangaRepository {
     await ReaderPreferences.getInstance().init(context);
     await DownloadPreferences.getInstance().init(context);
     await AppPreferences.getInstance().init(context);
+    await SecurityPreferences.getInstance().init(context);
     await TrackService.getInstance().init(context);
     await this.sourcePrefs.init(context);
+    await CopyMangaPreferencesRepository.getInstance().init(context);
+    await CopyMangaChineseConverter.getInstance().init(context);
     await LibraryUpdateScheduler.getInstance().applySchedule(context);
   }
 
   async getLibraryManga(categoryId: number = 0): Promise<Manga[]> {
     await this.ensureReady();
     const list = await this.database.getAllManga(categoryId);
-    const viewFiltered = this.applyLibraryViewFilter(list);
+    const withOverlay = await this.applyCustomOverlays(list);
+    const viewFiltered = this.applyLibraryViewFilter(withOverlay);
     return await this.applyLibraryTrackFilter(viewFiltered);
+  }
+
+  private async applyCustomOverlays(list: Manga[]): Promise<Manga[]> {
+    const result: Manga[] = [];
+    for (let i = 0; i < list.length; i++) {
+      result.push(await this.applyCustomOverlay(list[i]));
+    }
+    return result;
+  }
+
+  private async applyCustomOverlay(manga: Manga): Promise<Manga> {
+    const custom = this.customMangaRepo.get(manga.id);
+    applyCustomMangaOverlay(manga, custom);
+    return manga;
   }
 
   private applyLibraryViewFilter(list: Manga[]): Manga[] {
@@ -170,10 +206,61 @@ export class MangaRepository {
     return AppPreferences.getInstance().hideNsfw;
   }
 
-  async toggleLatestFeedSource(sourceId: number): Promise<void> {
+  async setLatestFeedSourceSelected(sourceId: number, selected: boolean): Promise<void> {
     await this.ensureReady();
-    const ids = this.getLatestEligibleSourceIds();
-    await AppPreferences.getInstance().toggleLatestSource(sourceId, ids);
+    const ids = this.getLatestPickerSourceIds();
+    await AppPreferences.getInstance().setLatestSourceSelected(sourceId, selected, ids);
+  }
+
+  /**
+   * Restore picker-only sources (e.g. local without root) omitted from legacy whitelist saves.
+   */
+  async repairLatestSourcePickerState(): Promise<void> {
+    await this.ensureReady();
+    const pickerIds = this.getLatestPickerSourceIds();
+    const feedIds = this.getLatestEligibleSourceIds();
+    const prefs = AppPreferences.getInstance();
+    if (prefs.latestSourceIds.length === 0) {
+      return;
+    }
+    const ids = prefs.latestSourceIds.slice();
+    let repaired = false;
+    for (let i = 0; i < pickerIds.length; i++) {
+      const pickerId = pickerIds[i];
+      if (feedIds.indexOf(pickerId) >= 0) {
+        continue;
+      }
+      if (ids.indexOf(pickerId) < 0) {
+        ids.push(pickerId);
+        repaired = true;
+      }
+    }
+    if (!repaired) {
+      return;
+    }
+    if (ids.length >= pickerIds.length) {
+      await prefs.setLatestSourceIds([]);
+    } else {
+      await prefs.setLatestSourceIds(ids);
+    }
+  }
+
+  /** Source ids shown in latest-source picker (includes unavailable e.g. unconfigured local). */
+  getLatestPickerSourceIds(): number[] {
+    const sources = this.getSources();
+    const ids: number[] = [];
+    const hideNsfw = AppPreferences.getInstance().hideNsfw;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      if (!s.supportsLatest) {
+        continue;
+      }
+      if (hideNsfw && s.isNsfw) {
+        continue;
+      }
+      ids.push(s.id);
+    }
+    return ids;
   }
 
   getLatestEligibleSourceIds(): number[] {
@@ -240,7 +327,11 @@ export class MangaRepository {
 
   async getMangaById(id: number): Promise<Manga | null> {
     await this.ensureReady();
-    return await this.database.getMangaById(id);
+    const manga = await this.database.getMangaById(id);
+    if (manga === null) {
+      return null;
+    }
+    return await this.applyCustomOverlay(manga);
   }
 
   async findMangaBySourceUrl(sourceId: number, url: string): Promise<Manga | null> {
@@ -248,9 +339,32 @@ export class MangaRepository {
     return await this.database.findMangaBySourceUrl(sourceId, url);
   }
 
-  async getChaptersForManga(mangaId: number): Promise<Chapter[]> {
+  async getChaptersForMangaRaw(mangaId: number): Promise<Chapter[]> {
     await this.ensureReady();
     return await this.database.getChaptersByMangaId(mangaId);
+  }
+
+  async getChaptersForManga(mangaId: number): Promise<Chapter[]> {
+    await this.ensureReady();
+    const manga = await this.database.getMangaById(mangaId);
+    if (manga === null) {
+      return [];
+    }
+    return await MangaMergeService.getInstance().getDisplayChapters(mangaId, manga);
+  }
+
+  async getMergedMangaData(mangaId: number): Promise<MergedMangaData | null> {
+    await this.ensureReady();
+    return await MangaMergeService.getInstance().getMergedData(mangaId);
+  }
+
+  isMergedSourceManga(manga: Manga): boolean {
+    return manga.sourceId === SourceIds.MERGED;
+  }
+
+  async countDownloadsForManga(mangaId: number): Promise<number> {
+    await this.ensureReady();
+    return await this.database.countChapterDownloadsForManga(mangaId);
   }
 
   async getChapterById(id: number): Promise<Chapter | null> {
@@ -287,7 +401,10 @@ export class MangaRepository {
         return chapter;
       }
     }
-    const chapters = await this.database.getChaptersByMangaId(mangaId);
+    const manga = await this.database.getMangaById(mangaId);
+    const chapters = manga !== null ?
+      await MangaMergeService.getInstance().getDisplayChapters(mangaId, manga) :
+      await this.database.getChaptersByMangaId(mangaId);
     for (let i = 0; i < chapters.length; i++) {
       if (!chapters[i].isRead) {
         return chapters[i];
@@ -316,6 +433,7 @@ export class MangaRepository {
 
   async removeFromLibrary(id: number): Promise<void> {
     await this.ensureReady();
+    await this.customMangaRepo.remove(id);
     await this.database.deleteManga(id);
   }
 
@@ -331,12 +449,15 @@ export class MangaRepository {
     manga.thumbnailUrl = item.coverUrl;
     manga.url = item.url;
     manga.description = item.description;
+    manga.genre = item.genre;
+    manga.status = item.status;
     manga.sourceId = item.sourceId;
     manga.sourceName = item.sourceName;
     manga.category = '';
     manga.isFavorite = true;
     manga.lastUpdated = Date.now();
     manga.dateAdded = manga.lastUpdated;
+    captureMangaOgFields(manga);
     return await this.addToLibrary(manga);
   }
 
@@ -363,21 +484,30 @@ export class MangaRepository {
       throw new Error('缺少图源 URL，无法刷新');
     }
     const details = await this.catalogService.fetchDetails(manga.sourceId, comicUrl);
-    manga.title = details.title;
-    manga.author = details.author;
-    manga.coverUrl = details.coverUrl;
-    manga.thumbnailUrl = details.coverUrl;
-    manga.description = details.description;
+    manga.ogTitle = details.title;
+    manga.ogAuthor = details.author;
+    manga.ogThumbnailUrl = details.coverUrl;
+    manga.ogDescription = details.description;
+    if (details.genre.length > 0) {
+      manga.ogGenre = details.genre;
+    }
+    if (details.status > 0) {
+      manga.ogStatus = details.status;
+    }
     manga.url = details.url;
     manga.lastUpdated = Date.now();
     await this.database.updateManga(manga);
-    return manga;
+    return await this.applyCustomOverlay(manga);
   }
 
   async syncChaptersFromSource(mangaId: number, force: boolean = false): Promise<Chapter[]> {
     const manga = await this.getMangaById(mangaId);
     if (manga === null) {
       throw new Error('漫画不存在');
+    }
+    if (manga.sourceId === SourceIds.MERGED) {
+      await MangaMergeService.getInstance().syncMergedMangaChapters(mangaId, force);
+      return await this.getChaptersForManga(mangaId);
     }
     const existing = await this.database.getChaptersByMangaId(mangaId);
     if (!force && existing.length > 0) {
@@ -399,6 +529,15 @@ export class MangaRepository {
   async fetchPageList(sourceId: number, chapterUrl: string): Promise<string[]> {
     await this.ensureReady();
     return await this.catalogService.fetchPageList(sourceId, chapterUrl);
+  }
+
+  async fetchCopyMangaComments(chapterId: string): Promise<string[]> {
+    await this.ensureReady();
+    const source = this.catalogService.getCopyMangaSource(SourceIds.COPYMANGA);
+    if (source === null) {
+      return [];
+    }
+    return await source.fetchChapterComments(chapterId);
   }
 
   async getReaderPageUrls(mangaId: number, chapterId: number, sourceId: number, chapterUrl: string): Promise<string[]> {
@@ -534,6 +673,11 @@ export class MangaRepository {
   async getTracksForManga(mangaId: number): Promise<MangaTrack[]> {
     await this.ensureReady();
     return await TrackService.getInstance().getTracksForManga(mangaId);
+  }
+
+  async getAllTracksGroupedByMangaId(): Promise<Map<number, MangaTrack[]>> {
+    await this.ensureReady();
+    return await this.database.getAllTracksGroupedByMangaId();
   }
 
   async searchTrack(syncId: number, query: string): Promise<TrackSearchResult[]> {
@@ -693,6 +837,117 @@ export class MangaRepository {
       return manga.url;
     }
     return extractRemoteUrl(manga.category);
+  }
+
+  async updateChapter(chapter: Chapter): Promise<void> {
+    await this.ensureReady();
+    await this.database.updateChapter(chapter);
+    const manga = await this.database.getMangaById(chapter.mangaId);
+    if (manga !== null) {
+      manga.unreadCount = await this.database.countUnreadChapters(chapter.mangaId);
+      await this.database.updateManga(manga);
+    }
+  }
+
+  /**
+   * @see TachiyomiSY MangaScreenModel.updateMangaInfo
+   */
+  async updateMangaInfo(
+    mangaId: number,
+    title: string,
+    author: string,
+    artist: string,
+    thumbnailUrl: string,
+    description: string,
+    genre: string,
+    status: number
+  ): Promise<Manga> {
+    await this.ensureReady();
+    const manga = await this.database.getMangaById(mangaId);
+    if (manga === null) {
+      throw new Error('漫画不存在');
+    }
+    const custom = this.customMangaRepo.get(mangaId);
+    applyCustomMangaOverlay(manga, custom);
+
+    if (isLocalManga(manga)) {
+      manga.ogTitle = title.trim().length > 0 ? title.trim() : manga.url;
+      manga.ogAuthor = author.trim();
+      manga.ogArtist = artist.trim();
+      manga.ogThumbnailUrl = thumbnailUrl.trim();
+      manga.ogDescription = description.trim();
+      manga.ogGenre = genre.trim();
+      manga.ogStatus = status;
+      manga.lastUpdated = Date.now();
+      await this.database.updateManga(manga);
+      await this.customMangaRepo.remove(mangaId);
+      return await this.applyCustomOverlay(manga);
+    }
+
+    const info = createCustomMangaInfo(mangaId);
+    const trimmedTitle = title.trim();
+    info.title = (trimmedTitle.length > 0 && trimmedTitle !== manga.ogTitle) ? trimmedTitle : null;
+    const trimmedAuthor = author.trim();
+    info.author = (trimmedAuthor.length > 0 && trimmedAuthor !== manga.ogAuthor) ? trimmedAuthor : null;
+    const trimmedArtist = artist.trim();
+    info.artist = (trimmedArtist.length > 0 && trimmedArtist !== manga.ogArtist) ? trimmedArtist : null;
+    const trimmedThumb = thumbnailUrl.trim();
+    info.thumbnailUrl = (trimmedThumb.length > 0 && trimmedThumb !== manga.ogThumbnailUrl) ?
+      trimmedThumb : null;
+    const trimmedDesc = description.trim();
+    info.description = (trimmedDesc.length > 0 && trimmedDesc !== manga.ogDescription) ?
+      trimmedDesc : null;
+    const trimmedGenre = genre.trim();
+    info.genre = (trimmedGenre.length > 0 && trimmedGenre !== manga.ogGenre) ? trimmedGenre : null;
+    info.status = status !== manga.ogStatus ? status : null;
+    await this.customMangaRepo.set(info);
+    manga.lastUpdated = Date.now();
+    await this.database.updateManga(manga);
+    return await this.applyCustomOverlay(manga);
+  }
+
+  async clearCustomMangaInfo(mangaId: number): Promise<Manga> {
+    await this.ensureReady();
+    await this.customMangaRepo.remove(mangaId);
+    const manga = await this.database.getMangaById(mangaId);
+    if (manga === null) {
+      throw new Error('漫画不存在');
+    }
+    return await this.applyCustomOverlay(manga);
+  }
+
+  async getLibraryMangaBySourceId(sourceId: number): Promise<Manga[]> {
+    await this.ensureReady();
+    return await this.database.getLibraryMangaBySourceId(sourceId);
+  }
+
+  async buildGenreSearchPlan(sourceId: number, genreName: string): Promise<GenreSearchPlan> {
+    await this.ensureReady();
+    return await this.catalogService.buildGenreSearchPlan(sourceId, genreName);
+  }
+
+  async searchSource(sourceId: number, query: string, page: number = 1): Promise<MangaCatalogPage> {
+    await this.ensureReady();
+    return await this.catalogService.search(sourceId, query, page);
+  }
+
+  async getSourcesWithLibraryCount(): Promise<SourceLibraryCount[]> {
+    await this.ensureReady();
+    const counts = await this.database.countLibraryMangaBySource();
+    const sources = await this.getSourcesForBrowse('all');
+    const result: SourceLibraryCount[] = [];
+    for (let i = 0; i < sources.length; i++) {
+      const src = sources[i];
+      const cnt = counts.get(src.id) ?? 0;
+      if (cnt > 0) {
+        const row = new SourceLibraryCount();
+        row.source = src;
+        row.count = cnt;
+        result.push(row);
+      }
+    }
+    result.sort((a, b) => a.source.name.localeCompare(b.source.name));
+    return result;
   }
 
   private sourceChaptersToLocal(mangaId: number, sourceChapters: SourceChapter[]): Chapter[] {

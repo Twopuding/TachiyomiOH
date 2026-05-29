@@ -132,4 +132,14 @@ export class ChapterDownloadService {
     }
     return entries.length;
   }
+
+  /** @see TachiyomiSY DownloadManager.deleteManga */
+  async deleteDownloadsForManga(mangaId: number): Promise<void> {
+    const records = await this.database.getAllChapterDownloads();
+    for (let i = 0; i < records.length; i++) {
+      if (records[i].mangaId === mangaId) {
+        await this.deleteChapterDownload(records[i].chapterId);
+      }
+    }
+  }
 }

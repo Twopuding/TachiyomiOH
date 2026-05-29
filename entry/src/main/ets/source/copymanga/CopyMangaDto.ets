@@ -1,3 +1,11 @@
+/** API envelope; `code` 200 = success (copymanga-copy20). */
+export interface CopyMangaEnvelope<T> {
+  code?: number;
+  message?: string;
+  results?: T;
+}
+
+/** @deprecated Use CopyMangaEnvelope — kept for call-site clarity. */
 export interface CopyMangaResult<T> {
   results: T;
 }
@@ -9,16 +17,24 @@ export interface CopyMangaListDto<T> {
   list: T[];
 }
 
+export interface CopyMangaValueDto {
+  value: number;
+  display: string;
+}
+
 export interface CopyMangaDto {
   name: string;
   path_word: string;
-  author: string[];
+  author?: CopyMangaKeywordDto[];
   cover: string;
   brief?: string;
+  region?: CopyMangaValueDto;
+  status?: CopyMangaValueDto;
+  theme?: CopyMangaKeywordDto[];
 }
 
 export interface CopyMangaWrapperDto {
-  comic: CopyMangaDto;
+  comic?: CopyMangaDto;
   groups?: Record<string, CopyMangaKeywordDto>;
 }
 
@@ -47,4 +63,9 @@ export interface CopyMangaChapterPageListDto {
 export interface CopyMangaChapterPageListWrapperDto {
   show_app: boolean;
   chapter: CopyMangaChapterPageListDto;
+}
+
+export interface CopyMangaChapterCommentDto {
+  user_name: string;
+  comment: string;
 }

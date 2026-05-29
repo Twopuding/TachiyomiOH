@@ -4,12 +4,12 @@ import { PageContentInsets } from '../common/PageContentInsets';
 import { AppConstants } from '../common/AppConstants';
 import { MaterialEffectHelper } from '../common/MaterialEffectHelper';
 import { SafeAreaInsets } from '../common/SafeAreaInsets';
+import { LatestTabRefreshSignal } from '../common/LatestTabRefreshSignal';
 import { LibraryPage } from './library/LibraryPage';
 import { LatestPage } from './latest/LatestPage';
 import { BrowsePage } from './browse/BrowsePage';
 import { HistoryPage } from './history/HistoryPage';
 import { MorePage } from './more/MorePage';
-
 @Entry
 @Component
 struct Index {
@@ -18,6 +18,8 @@ struct Index {
   @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private hdsTabController: HdsTabsController = new HdsTabsController();
   private tabEffect = MaterialEffectHelper.getAdaptiveEffect();
+  /** Timestamp of last tap on the Latest tab bar item (for double-tap refresh). */
+  private lastLatestTabTapMs: number = 0;
 
   aboutToAppear(): void {
     this.detectApi23FloatingNav();
@@ -26,6 +28,21 @@ struct Index {
 
   private detectApi23FloatingNav(): void {
     this.useApi23FloatingNav = MaterialEffectHelper.isApi23OrAbove();
+  }
+
+  /** Double-tap the Latest tab to refresh feed / updates (aligned with SY tab reselect). */
+  private handleTabBarClick(index: number): void {
+    if (index !== AppConstants.TAB_LATEST) {
+      this.lastLatestTabTapMs = 0;
+      return;
+    }
+    const now = Date.now();
+    if (this.lastLatestTabTapMs > 0 && now - this.lastLatestTabTapMs <= 400) {
+      LatestTabRefreshSignal.requestRefresh();
+      this.lastLatestTabTapMs = 0;
+    } else {
+      this.lastLatestTabTapMs = now;
+    }
   }
 
   private getTabSymbol(index: number): Resource {
@@ -135,6 +152,9 @@ struct Index {
     .onChange((index: number) => {
       this.currentTabIndex = index;
     })
+    .onTabBarClick((index: number) => {
+      this.handleTabBarClick(index);
+    })
   }
 
   @Builder
@@ -165,6 +185,9 @@ struct Index {
     .barMode(BarMode.Fixed)
     .onChange((index: number) => {
       this.currentTabIndex = index;
+    })
+    .onTabBarClick((index: number) => {
+      this.handleTabBarClick(index);
     })
   }
 

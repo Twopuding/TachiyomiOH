@@ -41,6 +41,7 @@ export class MaterialEffectHelper {
     };
   }
 
+  /** Tab-root list pages: IMMERSIVE title bar with gradient scroll scrim (API 23+). */
   static getNavigationEffect(): SystemMaterialEffectConfig {
     if (!MaterialEffectHelper.isApi23OrAbove()) {
       return MaterialEffectHelper.getAdaptiveEffect();
@@ -53,6 +54,17 @@ export class MaterialEffectHelper {
       };
     }
 
+    return {
+      materialType: hdsMaterial.MaterialType.ADAPTIVE,
+      materialLevel: hdsMaterial.MaterialLevel.SMOOTH
+    };
+  }
+
+  /** Router stack (secondary) pages: opaque adaptive title bar — no IMMERSIVE transparency. */
+  static getSecondaryPageEffect(): SystemMaterialEffectConfig {
+    if (!MaterialEffectHelper.isApi23OrAbove()) {
+      return MaterialEffectHelper.getAdaptiveEffect();
+    }
     return {
       materialType: hdsMaterial.MaterialType.ADAPTIVE,
       materialLevel: hdsMaterial.MaterialLevel.SMOOTH

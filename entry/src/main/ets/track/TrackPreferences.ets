@@ -7,6 +7,8 @@ const KEY_MAL_TOKEN = 'mal_oauth';
 const KEY_ANILIST_TOKEN = 'anilist_oauth';
 const KEY_MAL_USER = 'mal_username';
 const KEY_ANILIST_USER = 'anilist_username';
+const KEY_KITSU_TOKEN = 'kitsu_oauth';
+const KEY_KITSU_USER = 'kitsu_user_id';
 
 export interface MalOAuthToken {
   tokenType: string;
@@ -21,6 +23,14 @@ export interface AnilistOAuthToken {
   tokenType: string;
   expires: number;
   expiresIn: number;
+}
+
+export interface KitsuOAuthToken {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: string;
+  expiresIn: number;
+  createdAt: number;
 }
 
 export class TrackPreferences {
@@ -61,8 +71,16 @@ export class TrackPreferences {
     await this.saveJson(KEY_ANILIST_TOKEN, token);
   }
 
+  async getKitsuToken(): Promise<KitsuOAuthToken | null> {
+    return this.loadJson<KitsuOAuthToken>(KEY_KITSU_TOKEN);
+  }
+
+  async setKitsuToken(token: KitsuOAuthToken | null): Promise<void> {
+    await this.saveJson(KEY_KITSU_TOKEN, token);
+  }
+
   async getUsername(syncId: number): Promise<string> {
-    const key = syncId === TrackIds.MYANIMELIST ? KEY_MAL_USER : KEY_ANILIST_USER;
+    const key = TrackPreferences.userKey(syncId);
     await this.ensureReady();
     if (this.prefs === null) {
       return '';
@@ -71,7 +89,7 @@ export class TrackPreferences {
   }
 
   async setUsername(syncId: number, username: string): Promise<void> {
-    const key = syncId === TrackIds.MYANIMELIST ? KEY_MAL_USER : KEY_ANILIST_USER;
+    const key = TrackPreferences.userKey(syncId);
     await this.ensureReady();
     if (this.prefs !== null) {
       await this.prefs.put(key, username);
@@ -111,6 +129,16 @@ export class TrackPreferences {
       await this.prefs.put(key, value === null ? '' : JSON.stringify(value));
       await this.prefs.flush();
     }
+  }
+
+  private static userKey(syncId: number): string {
+    if (syncId === TrackIds.MYANIMELIST) {
+      return KEY_MAL_USER;
+    }
+    if (syncId === TrackIds.KITSU) {
+      return KEY_KITSU_USER;
+    }
+    return KEY_ANILIST_USER;
   }
 
   private async ensureReady(): Promise<void> {

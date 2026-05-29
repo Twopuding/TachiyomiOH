@@ -7,6 +7,9 @@ import { AppPreferences } from '../../common/AppPreferences';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { Manga } from '../../model/Manga';
 import { Chapter } from '../../model/Chapter';
+import { SourceIds } from '../../source/SourceIds';
+import { CopyMangaComments } from '../../source/copymanga/CopyMangaComments';
+import { ReaderMangaImage } from '../../components/ReaderMangaImage';
 
 interface ReaderParams {
   mangaId?: number;
@@ -27,9 +30,13 @@ export struct ReaderPage {
   @State errorMessage: string = '';
   @State showMenu: boolean = false;
   @State webtoonMode: boolean = false;
+  @State autoscrollActive: boolean = false;
+  @State roastCacheJson: string = '{}';
   private repository: MangaRepository = MangaRepository.getInstance();
   private readerPrefs: ReaderPreferences = ReaderPreferences.getInstance();
+  private listScroller: ListScroller = new ListScroller();
   private hasRecordedProgress: boolean = false;
+  private autoscrollTimerId: number = -1;
 
   aboutToAppear(): void {
     const params = router.getParams() as ReaderParams;
@@ -44,6 +51,7 @@ export struct ReaderPage {
   }
 
   aboutToDisappear(): void {
+    this.stopAutoscroll();
     this.saveProgress(true);
     this.releaseScreenOn();
   }
@@ -73,6 +81,7 @@ export struct ReaderPage {
   }
 
   private async loadChapter(): Promise<void> {
+    this.stopAutoscroll();
     this.isLoading = true;
     this.errorMessage = '';
     try {
@@ -91,14 +100,24 @@ export struct ReaderPage {
         this.errorMessage = '章节缺少图源 URL';
         return;
       }
+      const pageMangaId = chapter.mangaId > 0 ? chapter.mangaId : this.mangaId;
+      let pageSourceId = manga.sourceId;
+      if (manga.sourceId === SourceIds.MERGED || chapter.mangaId !== this.mangaId) {
+        const chapterManga = await this.repository.getMangaById(pageMangaId);
+        if (chapterManga !== null) {
+          pageSourceId = chapterManga.sourceId;
+        }
+      }
       this.pageUrls = await this.repository.getReaderPageUrls(
-        this.mangaId,
+        pageMangaId,
         this.chapterId,
-        manga.sourceId,
+        pageSourceId,
         chapter.url
       );
       if (this.pageUrls.length === 0) {
         this.errorMessage = '无法加载章节页面';
+      } else if (this.currentPageIndex >= this.pageUrls.length) {
+        this.currentPageIndex = 0;
       }
     } catch (err) {
       this.errorMessage = err instanceof Error ? err.message : String(err);
@@ -174,6 +193,181 @@ export struct ReaderPage {
     return `${this.currentPageIndex + 1} / ${this.pageUrls.length}`;
   }
 
+  private isHorizontalMode(): boolean {
+    return this.readerPrefs.isHorizontalMode();
+  }
+
+  private goToPage(delta: number): void {
+    const next = this.currentPageIndex + delta;
+    if (next < 0 || next >= this.pageUrls.length) {
+      return;
+    }
+    this.currentPageIndex = next;
+    if (!this.isHorizontalMode()) {
+      this.listScroller.scrollToIndex(next, true);
+    }
+    this.saveProgress(next >= this.pageUrls.length - 1);
+  }
+
+  private toggleAutoscroll(): void {
+    if (this.autoscrollActive) {
+      this.stopAutoscroll();
+      return;
+    }
+    if (this.readerPrefs.autoscrollIntervalSec <= 0 || this.isHorizontalMode()) {
+      return;
+    }
+    this.autoscrollActive = true;
+    const intervalMs = this.readerPrefs.autoscrollIntervalSec * 1000;
+    this.autoscrollTimerId = setInterval(() => {
+      if (this.currentPageIndex < this.pageUrls.length - 1) {
+        this.goToPage(1);
+      } else {
+        this.stopAutoscroll();
+      }
+    }, intervalMs);
+  }
+
+  private stopAutoscroll(): void {
+    if (this.autoscrollTimerId >= 0) {
+      clearInterval(this.autoscrollTimerId);
+      this.autoscrollTimerId = -1;
+    }
+    this.autoscrollActive = false;
+  }
+
+  private getRoastLines(chapterId: string): string[] {
+    const cache = JSON.parse(this.roastCacheJson) as Record<string, string[]>;
+    return cache[chapterId] ?? [];
+  }
+
+  private async loadRoasts(chapterId: string): Promise<void> {
+    const cache = JSON.parse(this.roastCacheJson) as Record<string, string[]>;
+    if (cache[chapterId] !== undefined) {
+      return;
+    }
+    try {
+      cache[chapterId] = await this.repository.fetchCopyMangaComments(chapterId);
+    } catch (err) {
+      cache[chapterId] = [err instanceof Error ? err.message : String(err)];
+    }
+    this.roastCacheJson = JSON.stringify(cache);
+  }
+
+  @Builder
+  private readerPageContent(url: string, index: number) {
+    if (CopyMangaComments.isCommentsPage(url)) {
+      Column({ space: 10 }) {
+        Text($r('app.string.copymanga_roast_title'))
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Color.White)
+          .width('100%')
+        ForEach(this.getRoastLines(CopyMangaComments.parseChapterId(url) ?? ''), (line: string, lineIndex: number) => {
+          Text(line)
+            .fontSize(14)
+            .fontColor('#EEEEEE')
+            .width('100%')
+        }, (line: string, lineIndex: number) => `roast_line_${lineIndex}`)
+      }
+      .width('100%')
+      .padding(16)
+      .backgroundColor('#1A1A1A')
+      .onAppear(() => {
+        const chapterId = CopyMangaComments.parseChapterId(url);
+        if (chapterId !== null && this.manga !== null && this.manga.sourceId === SourceIds.COPYMANGA) {
+          this.loadRoasts(chapterId);
+        }
+      })
+    } else {
+      ReaderMangaImage({
+        url: url,
+        readerBackground: this.readerPrefs.backgroundColor,
+        objectFit: this.pageObjectFit(),
+        superResolution: this.readerPrefs.imageSuperResolution
+      })
+    }
+  }
+
+  private preloadIndices(): number[] {
+    const indices: number[] = [];
+    const size = this.readerPrefs.preloadSize;
+    for (let i = 1; i <= size; i++) {
+      const idx = this.currentPageIndex + i;
+      if (idx < this.pageUrls.length) {
+        indices.push(idx);
+      }
+    }
+    return indices;
+  }
+
+  @Builder
+  private verticalReader(): void {
+    List({ scroller: this.listScroller, space: 0 }) {
+      ForEach(this.pageUrls, (url: string, index: number) => {
+        ListItem() {
+          this.readerPageContent(url, index)
+        }
+        .onAppear(() => {
+          this.currentPageIndex = index;
+          this.saveProgress(index >= this.pageUrls.length - 1);
+        })
+      }, (url: string, index: number) => `${index}_${url}`)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.readerPrefs.backgroundColor)
+    .scrollBar(BarState.Off)
+    .onClick(() => {
+      this.toggleMenu();
+    })
+  }
+
+  @Builder
+  private horizontalReader(): void {
+    Swiper() {
+      ForEach(this.pageUrls, (url: string, index: number) => {
+        Column() {
+          this.readerPageContent(url, index)
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+      }, (url: string, index: number) => `h_${index}_${url}`)
+    }
+    .index(this.currentPageIndex)
+    .indicator(false)
+    .loop(false)
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.readerPrefs.backgroundColor)
+    .onChange((index: number) => {
+      this.currentPageIndex = index;
+      this.saveProgress(index >= this.pageUrls.length - 1);
+    })
+    .onClick(() => {
+      this.toggleMenu();
+    })
+  }
+
+  @Builder
+  private preloadImages(): void {
+    Row() {
+      ForEach(this.preloadIndices(), (idx: number) => {
+        ReaderMangaImage({
+          url: this.pageUrls[idx],
+          readerBackground: this.readerPrefs.backgroundColor,
+          objectFit: this.pageObjectFit(),
+          superResolution: this.readerPrefs.imageSuperResolution,
+          dimmed: true
+        })
+      }, (idx: number) => `preload_${idx}`)
+    }
+    .width(1)
+    .height(1)
+    .visibility(Visibility.None)
+  }
+
   build() {
     Stack({ alignContent: Alignment.Top }) {
       if (this.isLoading) {
@@ -203,32 +397,12 @@ export struct ReaderPage {
         .justifyContent(FlexAlign.Center)
         .backgroundColor(this.readerPrefs.backgroundColor)
       } else {
-        List({ space: 0 }) {
-          ForEach(this.pageUrls, (url: string, index: number) => {
-            ListItem() {
-              Image(url)
-                .width('100%')
-                .objectFit(this.pageObjectFit())
-                .backgroundColor(this.readerPrefs.backgroundColor)
-                .onComplete(() => {
-                  if (index === this.currentPageIndex) {
-                    // Page loaded
-                  }
-                })
-            }
-            .onAppear(() => {
-              this.currentPageIndex = index;
-              this.saveProgress(index >= this.pageUrls.length - 1);
-            })
-          }, (url: string, index: number) => `${index}_${url}`)
+        if (this.isHorizontalMode()) {
+          this.horizontalReader()
+        } else {
+          this.verticalReader()
         }
-        .width('100%')
-        .height('100%')
-        .backgroundColor(this.readerPrefs.backgroundColor)
-        .scrollBar(BarState.Off)
-        .onClick(() => {
-          this.toggleMenu();
-        })
+        this.preloadImages()
       }
 
       if (this.showMenu && !this.isLoading) {
@@ -282,6 +456,18 @@ export struct ReaderPage {
               .onClick(() => {
                 this.toggleWebtoonMode();
               })
+            if (!this.isHorizontalMode() && this.readerPrefs.autoscrollIntervalSec > 0) {
+              Button(this.autoscrollActive ?
+                $r('app.string.reader_autoscroll_on') : $r('app.string.reader_autoscroll_off'))
+                .type(ButtonType.Capsule)
+                .layoutWeight(1)
+                .backgroundColor('#66000000')
+                .fontColor(Color.White)
+                .fontSize(11)
+                .onClick(() => {
+                  this.toggleAutoscroll();
+                })
+            }
           }
           .width('100%')
           .padding({ left: 16, right: 16, bottom: 8 })

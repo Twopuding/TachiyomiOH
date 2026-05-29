@@ -1,7 +1,10 @@
 import router from '@ohos.router';
-import { HdsNavigation } from '@kit.UIDesignKit';
+import { common } from '@kit.AbilityKit';
+import { HdsNavigation, HdsNavigationBadgeIconOptions } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
+import { CoverShareHelper } from '../../common/CoverShareHelper';
+import { ClipboardHelper } from '../../common/ClipboardHelper';
+import { GenreTagHelper } from '../../common/GenreTagHelper';
 import { SafeAreaInsets } from '../../common/SafeAreaInsets';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { Manga } from '../../model/Manga';
@@ -11,6 +14,8 @@ import { LibraryCategory } from '../../model/LibraryCategory';
 import { MangaTrack } from '../../model/MangaTrack';
 import { trackerDisplayName } from '../../model/TrackConstants';
 import { TrackService, TrackerLoginState } from '../../track/TrackService';
+import { MergedMangaData } from '../../model/MergedMangaReference';
+import { SourceIds } from '../../source/SourceIds';
 
 interface MangaDetailParams {
   mangaId?: number;
@@ -41,9 +46,14 @@ export struct MangaDetailPage {
   @State downloadProgress: string = '';
   @State mangaTracks: MangaTrack[] = [];
   @State trackerLogins: TrackerLoginState[] = [];
+  @State showOverflowSheet: boolean = false;
+  @State showTagActionSheet: boolean = false;
+  @State selectedTag: string = '';
+  @State displayTags: string[] = [];
+  @State shareStatus: string = '';
+  @State mergedData: MergedMangaData | null = null;
   @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     SafeAreaInsets.refreshFromContext(getContext(this));
@@ -78,6 +88,7 @@ export struct MangaDetailPage {
         this.chapters = await this.repository.getChaptersForManga(manga.id);
         await this.loadDownloadedChapters();
         await this.loadTracks();
+        await this.loadMergedData();
         if (this.chapters.length === 0 && this.comicUrl.length > 0) {
           await this.refreshChapters(false);
         }
@@ -93,6 +104,7 @@ export struct MangaDetailPage {
           this.chapters = await this.repository.getChaptersForManga(existing.id);
           await this.loadDownloadedChapters();
           await this.loadTracks();
+          await this.loadMergedData();
         }
       } else {
         this.errorMessage = '无效的漫画参数';
@@ -101,6 +113,7 @@ export struct MangaDetailPage {
       this.errorMessage = err instanceof Error ? err.message : String(err);
     } finally {
       this.isLoading = false;
+      this.refreshDisplayTags();
     }
   }
 
@@ -122,7 +135,8 @@ export struct MangaDetailPage {
     this.downloadingChapterId = chapter.id;
     this.downloadProgress = '';
     try {
-      await this.repository.downloadChapter(this.mangaId, chapter.id, (progress) => {
+      const dlMangaId = chapter.mangaId > 0 ? chapter.mangaId : this.mangaId;
+      await this.repository.downloadChapter(dlMangaId, chapter.id, (progress) => {
         this.downloadProgress = `${progress.current}/${progress.total}`;
       });
       if (this.downloadedChapterIds.indexOf(chapter.id) < 0) {
@@ -205,6 +219,7 @@ export struct MangaDetailPage {
     }
     try {
       this.chapters = await this.repository.syncChaptersFromSource(this.mangaId, true);
+      await this.loadMergedData();
       await this.loadDownloadedChapters();
       const updated = await this.repository.getMangaById(this.mangaId);
       if (updated !== null) {
@@ -249,6 +264,7 @@ export struct MangaDetailPage {
     item.sourceId = this.manga.sourceId;
     item.sourceName = this.manga.sourceName;
     item.description = this.manga.description;
+    item.genre = this.manga.genre;
     return item;
   }
 
@@ -264,12 +280,190 @@ export struct MangaDetailPage {
 
   private getDisplayAuthor(): string {
     if (this.manga !== null) {
+      if (this.manga.artist.length > 0 && this.manga.author.length > 0) {
+        return `${this.manga.author} / ${this.manga.artist}`;
+      }
+      if (this.manga.artist.length > 0) {
+        return this.manga.artist;
+      }
       return this.manga.author;
     }
     if (this.catalogItem !== null) {
       return this.catalogItem.author;
     }
     return '';
+  }
+
+  private openEditInfo(): void {
+    if (this.mangaId <= 0) {
+      return;
+    }
+    this.showOverflowSheet = false;
+    router.pushUrl({
+      url: 'pages/manga/MangaEditInfoPage',
+      params: { mangaId: this.mangaId }
+    });
+  }
+
+  private openRecommends(): void {
+    if (this.mangaId <= 0) {
+      return;
+    }
+    this.showOverflowSheet = false;
+    router.pushUrl({
+      url: 'pages/manga/MangaRecommendsPage',
+      params: { mangaId: this.mangaId }
+    });
+  }
+
+  private async loadMergedData(): Promise<void> {
+    if (this.mangaId <= 0) {
+      this.mergedData = null;
+      return;
+    }
+    this.mergedData = await this.repository.getMergedMangaData(this.mangaId);
+  }
+
+  private hasMergedSources(): boolean {
+    return this.mergedData !== null && this.mergedData.references.length > 0;
+  }
+
+  private isMergedShell(): boolean {
+    return this.manga !== null && this.manga.sourceId === SourceIds.MERGED;
+  }
+
+  private openMerge(): void {
+    if (this.mangaId <= 0 || this.manga === null) {
+      return;
+    }
+    this.showOverflowSheet = false;
+    router.pushUrl({
+      url: 'pages/manga/MergeSourcePickPage',
+      params: {
+        fromMangaId: this.mangaId,
+        fromTitle: this.manga.title,
+        excludeSourceId: this.manga.sourceId
+      }
+    });
+  }
+
+  private openMergeSettings(): void {
+    if (this.mangaId <= 0) {
+      return;
+    }
+    this.showOverflowSheet = false;
+    router.pushUrl({
+      url: 'pages/manga/MergedMangaSettingsPage',
+      params: { mangaId: this.mangaId }
+    });
+  }
+
+  private openMigrate(): void {
+    if (this.mangaId <= 0 || this.manga === null) {
+      return;
+    }
+    this.showOverflowSheet = false;
+    router.pushUrl({
+      url: 'pages/migration/MigrateMangaListPage',
+      params: {
+        sourceId: this.manga.sourceId,
+        sourceName: this.manga.sourceName,
+        focusMangaId: this.mangaId
+      }
+    });
+  }
+
+  private async shareCover(): Promise<void> {
+    const cover = this.getDisplayCover();
+    if (cover.length === 0) {
+      this.shareStatus = '无封面可分享';
+      return;
+    }
+    this.showOverflowSheet = false;
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      await CoverShareHelper.shareCoverUrl(ctx, cover, this.getDisplayTitle());
+    } catch (err) {
+      this.shareStatus = CoverShareHelper.formatShareError(err as Error);
+    }
+  }
+
+  @Builder
+  OverflowSheet() {
+    Column({ space: 4 }) {
+      if (this.inLibrary && this.mangaId > 0) {
+        Button($r('app.string.action_edit_info'))
+          .type(ButtonType.Normal)
+          .width('100%')
+          .backgroundColor(Color.Transparent)
+          .fontColor($r('app.color.text_primary'))
+          .onClick(() => {
+            this.openEditInfo();
+          })
+        Button($r('app.string.az_recommends'))
+          .type(ButtonType.Normal)
+          .width('100%')
+          .backgroundColor(Color.Transparent)
+          .fontColor($r('app.color.text_primary'))
+          .onClick(() => {
+            this.openRecommends();
+          })
+        Button($r('app.string.action_migrate'))
+          .type(ButtonType.Normal)
+          .width('100%')
+          .backgroundColor(Color.Transparent)
+          .fontColor($r('app.color.text_primary'))
+          .onClick(() => {
+            this.openMigrate();
+          })
+        Button($r('app.string.action_merge'))
+          .type(ButtonType.Normal)
+          .width('100%')
+          .backgroundColor(Color.Transparent)
+          .fontColor($r('app.color.text_primary'))
+          .onClick(() => {
+            this.openMerge();
+          })
+        if (this.hasMergedSources() || this.isMergedShell()) {
+          Button($r('app.string.action_merge_settings'))
+            .type(ButtonType.Normal)
+            .width('100%')
+            .backgroundColor(Color.Transparent)
+            .fontColor($r('app.color.text_primary'))
+            .onClick(() => {
+              this.openMergeSettings();
+            })
+        }
+      }
+      Button($r('app.string.action_share'))
+        .type(ButtonType.Normal)
+        .width('100%')
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_primary'))
+        .onClick(() => {
+          this.shareCover();
+        })
+      Button($r('app.string.action_refresh'))
+        .type(ButtonType.Normal)
+        .width('100%')
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_primary'))
+        .enabled(this.inLibrary && this.mangaId > 0)
+        .onClick(() => {
+          this.showOverflowSheet = false;
+          this.refreshChapters(true);
+        })
+    }
+    .width('100%')
+    .padding(16)
+  }
+
+  private buildTitleMenuItems(): HdsNavigationBadgeIconOptions[] {
+    return [
+      HdsNavigationHelper.createMenuItem($r('sys.symbol.ellipsis_circle'), () => {
+        this.showOverflowSheet = true;
+      })
+    ];
   }
 
   private getDisplayCover(): string {
@@ -292,11 +486,107 @@ export struct MangaDetailPage {
     return '';
   }
 
+  private getDisplayGenre(): string {
+    if (this.manga !== null && this.manga.genre.length > 0) {
+      return this.manga.genre;
+    }
+    if (this.catalogItem !== null && this.catalogItem.genre.length > 0) {
+      return this.catalogItem.genre;
+    }
+    return '';
+  }
+
+  private refreshDisplayTags(): void {
+    this.displayTags = GenreTagHelper.parse(this.getDisplayGenre());
+  }
+
+  private openTagActions(tag: string): void {
+    this.selectedTag = tag;
+    this.showTagActionSheet = true;
+  }
+
+  private searchTagOnSource(): void {
+    const tag = this.selectedTag;
+    this.showTagActionSheet = false;
+    if (tag.length === 0 || this.sourceId <= 0) {
+      return;
+    }
+    const sourceName = this.manga?.sourceName ?? this.catalogItem?.sourceName ?? '';
+    router.pushUrl({
+      url: 'pages/browse/SourceBrowsePage',
+      params: {
+        sourceId: this.sourceId,
+        sourceName: sourceName,
+        genreSearch: tag
+      }
+    });
+  }
+
+  private searchTagGlobally(): void {
+    const tag = this.selectedTag;
+    this.showTagActionSheet = false;
+    if (tag.length === 0) {
+      return;
+    }
+    router.pushUrl({
+      url: 'pages/browse/GlobalSearchPage',
+      params: { initialQuery: tag }
+    });
+  }
+
+  private copySelectedTag(): void {
+    if (this.selectedTag.length > 0) {
+      ClipboardHelper.copyText(this.selectedTag);
+      this.shareStatus = '已复制标签';
+    }
+    this.showTagActionSheet = false;
+  }
+
+  @Builder
+  TagActionSheet() {
+    Column({ space: 4 }) {
+      Text(this.selectedTag)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.text_primary'))
+        .width('100%')
+        .textAlign(TextAlign.Center)
+        .margin({ bottom: 8 })
+      Button($r('app.string.action_search'))
+        .type(ButtonType.Normal)
+        .width('100%')
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_primary'))
+        .onClick(() => {
+          this.searchTagOnSource();
+        })
+      Button($r('app.string.browse_global_search'))
+        .type(ButtonType.Normal)
+        .width('100%')
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_primary'))
+        .onClick(() => {
+          this.searchTagGlobally();
+        })
+      Button($r('app.string.action_copy'))
+        .type(ButtonType.Normal)
+        .width('100%')
+        .backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.text_primary'))
+        .onClick(() => {
+          this.copySelectedTag();
+        })
+    }
+    .width('100%')
+    .padding(16)
+  }
+
   private openReader(chapter: Chapter): void {
+    const navMangaId = (this.isMergedShell() || this.hasMergedSources()) ? this.mangaId : chapter.mangaId;
     router.pushUrl({
       url: 'pages/reader/ReaderPage',
       params: {
-        mangaId: chapter.mangaId,
+        mangaId: navMangaId,
         chapterId: chapter.id
       }
     });
@@ -369,6 +659,11 @@ export struct MangaDetailPage {
                     Text(this.getDisplayAuthor())
                       .fontSize(13)
                       .fontColor($r('app.color.text_secondary'))
+                  }
+                  if (this.hasMergedSources() || this.isMergedShell()) {
+                    Text($r('app.string.merge_merged_label'))
+                      .fontSize(12)
+                      .fontColor($r('app.color.accent'))
                   }
                   if (this.manga !== null && this.manga.unreadCount > 0) {
                     Text(`${this.manga.unreadCount} 未读`)
@@ -498,11 +793,46 @@ export struct MangaDetailPage {
                 })
               }
 
+              if (this.shareStatus.length > 0) {
+                Text(this.shareStatus)
+                  .fontSize(12)
+                  .fontColor($r('app.color.text_tertiary'))
+                  .width('100%')
+              }
+
               if (this.getDisplayDescription().length > 0) {
                 Text(this.getDisplayDescription())
                   .fontSize(13)
                   .fontColor($r('app.color.text_secondary'))
                   .width('100%')
+              }
+
+              if (this.displayTags.length > 0) {
+                Column({ space: 8 }) {
+                  Text($r('app.string.detail_tags'))
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor($r('app.color.text_primary'))
+                    .width('100%')
+                  Flex({ wrap: FlexWrap.Wrap }) {
+                    ForEach(this.displayTags, (tag: string) => {
+                      Button() {
+                        Text(tag)
+                          .fontSize(11)
+                          .fontColor($r('app.color.accent'))
+                      }
+                      .type(ButtonType.Capsule)
+                      .height(28)
+                      .margin({ right: 8, bottom: 8 })
+                      .backgroundColor($r('app.color.surface_variant'))
+                      .onClick(() => {
+                        this.openTagActions(tag);
+                      })
+                    }, (tag: string) => `tag_${tag}`)
+                  }
+                  .width('100%')
+                }
+                .width('100%')
               }
 
               Row() {
@@ -611,11 +941,26 @@ export struct MangaDetailPage {
       .width('100%')
       .height('100%')
     }
-    .titleBar(HdsNavigationHelper.createTitleBar(
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar(
       this.getDisplayTitle().length > 0 ? this.getDisplayTitle() : $r('app.string.detail_title'),
-      this.navEffect
+      this.buildTitleMenuItems()
     ))
     .titleMode(HdsNavigationHelper.tabTitleMode())
     .padding({ top: SafeAreaInsets.topInsetVp(this.statusBarHeightVp) })
+    .bindSheet(this.showOverflowSheet, this.OverflowSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      onDisappear: () => {
+        this.showOverflowSheet = false;
+      }
+    })
+    .bindSheet(this.showTagActionSheet, this.TagActionSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      onDisappear: () => {
+        this.showTagActionSheet = false;
+      }
+    })
   }
 }

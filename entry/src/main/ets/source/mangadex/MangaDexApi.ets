@@ -13,6 +13,8 @@ import {
 
 const API_BASE = 'https://api.mangadex.org';
 const COVER_BASE = 'https://uploads.mangadex.org/covers';
+const SIMILAR_BASE = 'https://api.similarmanga.com/similar/';
+const MANGA_WEB_BASE = 'https://mangadex.org';
 const PAGE_SIZE = 20;
 
 const CONTENT_RATINGS_SAFE = ['safe', 'suggestive', 'erotica'];
@@ -66,6 +68,81 @@ export class MangaDexApi {
     const path = `/manga/${mangaId}/feed?${parts.join('&')}`;
     const body = await this.http.get(`${API_BASE}${path}`, { headers: this.buildHeaders() });
     return JSON.parse(body) as MangaDexCollectionResponse<MangaDexEntity<MangaDexChapterAttributes>>;
+  }
+
+  /**
+   * Similar titles via SY third-party API.
+   * @see TachiyomiSY exh/md/service/SimilarService.kt
+   */
+  async fetchSimilarMangaIds(mangaId: string): Promise<string[]> {
+    const body = await this.http.get(`${SIMILAR_BASE}${mangaId}.json`, { headers: this.buildHeaders() });
+    const parsed = JSON.parse(body) as Record<string, object>;
+    const matches = parsed['matches'] as object[] | undefined;
+    if (matches === undefined) {
+      return [];
+    }
+    const ids: string[] = [];
+    for (let i = 0; i < matches.length; i++) {
+      const match = matches[i] as Record<string, string>;
+      const id = match['id'] ?? '';
+      if (id.length > 0) {
+        ids.push(id);
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * @see TachiyomiSY exh/md/service/MangaDexService.kt relatedManga
+   */
+  async fetchRelatedMangaIds(mangaId: string): Promise<string[]> {
+    const path = `/manga/${mangaId}/relation`;
+    const body = await this.http.get(`${API_BASE}${path}`, { headers: this.buildHeaders() });
+    const parsed = JSON.parse(body) as Record<string, object[]>;
+    const data = parsed['data'] ?? [];
+    const ids: string[] = [];
+    for (let i = 0; i < data.length; i++) {
+      const entry = data[i] as Record<string, object[]>;
+      const relationships = entry['relationships'] ?? [];
+      if (relationships.length > 0) {
+        const rel = relationships[0] as Record<string, string>;
+        const id = rel['id'] ?? '';
+        if (id.length > 0) {
+          ids.push(id);
+        }
+      }
+    }
+    return ids;
+  }
+
+  async fetchMangasByIds(
+    ids: string[]
+  ): Promise<MangaDexCollectionResponse<MangaDexEntity<MangaDexMangaAttributes>>> {
+    if (ids.length === 0) {
+      return {
+        result: 'ok',
+        response: 'collection',
+        data: [],
+        limit: 0,
+        offset: 0,
+        total: 0
+      };
+    }
+    const parts: string[] = [
+      `limit=${ids.length}`,
+      'includes[]=cover_art',
+      'includes[]=author'
+    ];
+    for (let i = 0; i < ids.length; i++) {
+      parts.push(`ids[]=${encodeURIComponent(ids[i])}`);
+    }
+    const path = `/manga?${parts.join('&')}`;
+    const body = await this.http.get(`${API_BASE}${path}`, { headers: this.buildHeaders() });
+    return JSON.parse(body) as MangaDexCollectionResponse<MangaDexEntity<MangaDexMangaAttributes>>;
+  }
+
+  static mangaWebUrl(mangaId: string): string {
+    return `${MANGA_WEB_BASE}/title/${mangaId}`;
   }
 
   async fetchChapterPages(chapterId: string): Promise<string[]> {

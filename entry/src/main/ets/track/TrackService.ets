@@ -1,9 +1,11 @@
 import { common, Want } from '@kit.AbilityKit';
 import { MangaDatabase } from '../database/MangaDatabase';
 import { MangaTrack, TrackSearchResult, createMangaTrack } from '../model/MangaTrack';
-import { TrackIds, trackerDisplayName } from '../model/TrackConstants';
+import { TrackIds, TrackStatus, trackerDisplayName } from '../model/TrackConstants';
 import { MalTracker } from './MalTracker';
 import { AnilistTracker } from './AnilistTracker';
+import { KitsuTracker } from './KitsuTracker';
+import { KitsuStatus } from '../model/TrackConstants';
 import { TrackPreferences } from './TrackPreferences';
 
 export interface TrackerLoginState {
@@ -18,6 +20,7 @@ export class TrackService {
   private readonly database: MangaDatabase = MangaDatabase.getInstance();
   private readonly mal: MalTracker = new MalTracker();
   private readonly anilist: AnilistTracker = new AnilistTracker();
+  private readonly kitsu: KitsuTracker = new KitsuTracker();
   private readonly prefs: TrackPreferences = TrackPreferences.getInstance();
 
   static getInstance(): TrackService {
@@ -34,6 +37,7 @@ export class TrackService {
   async getLoginStates(): Promise<TrackerLoginState[]> {
     const malUser = await this.prefs.getUsername(TrackIds.MYANIMELIST);
     const aniUser = await this.prefs.getUsername(TrackIds.ANILIST);
+    const kitsuUser = await this.prefs.getUsername(TrackIds.KITSU);
     return [
       {
         syncId: TrackIds.MYANIMELIST,
@@ -46,6 +50,12 @@ export class TrackService {
         name: trackerDisplayName(TrackIds.ANILIST),
         loggedIn: await this.anilist.isLoggedIn(),
         username: aniUser
+      },
+      {
+        syncId: TrackIds.KITSU,
+        name: trackerDisplayName(TrackIds.KITSU),
+        loggedIn: await this.kitsu.isLoggedIn(),
+        username: kitsuUser
       }
     ];
   }
@@ -54,10 +64,20 @@ export class TrackService {
     if (syncId === TrackIds.MYANIMELIST) {
       return MalTracker.authUrl();
     }
-    return AnilistTracker.authUrl();
+    if (syncId === TrackIds.ANILIST) {
+      return AnilistTracker.authUrl();
+    }
+    return '';
+  }
+
+  async loginKitsu(username: string, password: string): Promise<void> {
+    await this.kitsu.login(username, password);
   }
 
   async openLoginInBrowser(context: common.Context, syncId: number): Promise<void> {
+    if (syncId === TrackIds.KITSU) {
+      throw new Error('Kitsu 请使用账号密码登录');
+    }
     const uiContext = context as common.UIAbilityContext;
     const want: Want = {
       action: 'ohos.want.action.viewData',
@@ -92,6 +112,8 @@ export class TrackService {
       await this.mal.logout();
     } else if (syncId === TrackIds.ANILIST) {
       await this.anilist.logout();
+    } else if (syncId === TrackIds.KITSU) {
+      await this.kitsu.logout();
     }
   }
 
@@ -99,9 +121,73 @@ export class TrackService {
     return await this.database.getTracksByMangaId(mangaId);
   }
 
+  static trackStatusLabel(syncId: number, status: number): string {
+    if (syncId === TrackIds.MYANIMELIST) {
+      if (status === TrackStatus.READING) {
+        return 'reading';
+      }
+      if (status === TrackStatus.COMPLETED) {
+        return 'completed';
+      }
+      if (status === TrackStatus.ON_HOLD) {
+        return 'on hold';
+      }
+      if (status === TrackStatus.DROPPED) {
+        return 'dropped';
+      }
+      if (status === TrackStatus.PLAN_TO_READ_MAL) {
+        return 'plan to read';
+      }
+      if (status === TrackStatus.REREADING_MAL) {
+        return 'rereading';
+      }
+    }
+    if (syncId === TrackIds.KITSU) {
+      if (status === KitsuStatus.READING) {
+        return 'reading';
+      }
+      if (status === KitsuStatus.COMPLETED) {
+        return 'completed';
+      }
+      if (status === KitsuStatus.ON_HOLD) {
+        return 'on hold';
+      }
+      if (status === KitsuStatus.DROPPED) {
+        return 'dropped';
+      }
+      if (status === KitsuStatus.PLAN_TO_READ) {
+        return 'plan to read';
+      }
+    }
+    if (syncId === TrackIds.ANILIST) {
+      if (status === TrackStatus.READING) {
+        return 'reading';
+      }
+      if (status === TrackStatus.COMPLETED) {
+        return 'completed';
+      }
+      if (status === TrackStatus.ON_HOLD) {
+        return 'on hold';
+      }
+      if (status === TrackStatus.DROPPED) {
+        return 'dropped';
+      }
+      if (status === TrackStatus.PLAN_TO_READ_ANILIST) {
+        return 'planning';
+      }
+      if (status === TrackStatus.REREADING_ANILIST) {
+        return 'rereading';
+      }
+    }
+    return '';
+  }
+
   async search(syncId: number, query: string): Promise<TrackSearchResult[]> {
     if (syncId === TrackIds.MYANIMELIST) {
       return await this.mal.search(query);
+    }
+    if (syncId === TrackIds.KITSU) {
+      return await this.kitsu.search(query);
     }
     return await this.anilist.search(query);
   }
@@ -120,6 +206,8 @@ export class TrackService {
     }
     if (result.syncId === TrackIds.MYANIMELIST) {
       track = await this.mal.bindTrack(track, hasReadChapters);
+    } else if (result.syncId === TrackIds.KITSU) {
+      track = await this.kitsu.bindTrack(track, hasReadChapters);
     } else {
       track = await this.anilist.bindTrack(track, hasReadChapters);
     }
@@ -128,6 +216,11 @@ export class TrackService {
 
   async removeTrack(mangaId: number, syncId: number): Promise<void> {
     await this.database.deleteTrack(mangaId, syncId);
+  }
+
+  /** Re-bind existing track row to another manga (source migration). */
+  async upsertTrackForMigration(track: MangaTrack): Promise<void> {
+    await this.database.upsertTrack(track);
   }
 
   async syncAfterChapterRead(mangaId: number, chapterNumber: number): Promise<void> {
@@ -142,6 +235,8 @@ export class TrackService {
           await this.mal.updateAfterRead(t, true);
         } else if (t.syncId === TrackIds.ANILIST && await this.anilist.isLoggedIn()) {
           await this.anilist.updateAfterRead(t, true);
+        } else if (t.syncId === TrackIds.KITSU && await this.kitsu.isLoggedIn()) {
+          await this.kitsu.updateAfterRead(t, true);
         }
         await this.database.upsertTrack(t);
       } catch (_err) {

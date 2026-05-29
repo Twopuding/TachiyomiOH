@@ -1,6 +1,6 @@
 export class AppConstants {
   static readonly DB_NAME: string = 'tachiyomi_oh.db';
-  static readonly DB_VERSION: number = 6;
+  static readonly DB_VERSION: number = 9;
   static readonly READER_PREFS_NAME: string = 'reader_prefs';
   static readonly HISTORY_LIMIT: number = 50;
 

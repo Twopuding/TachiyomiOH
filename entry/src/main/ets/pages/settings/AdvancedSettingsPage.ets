@@ -2,28 +2,37 @@ import router from '@ohos.router';
 import { common } from '@kit.AbilityKit';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { SettingToggleRow } from '../../components/SettingToggleRow';
+import { SecurityPreferences } from '../../common/SecurityPreferences';
+import { SecureWindowHelper } from '../../common/SecureWindowHelper';
 
 @Entry
 @Component
 export struct AdvancedSettingsPage {
-  @State hideNsfw: boolean = true;
+  @State hideNsfw: boolean = false;
   @State autoUpdate: boolean = false;
   @State autoUpdateInterval: number = 12;
   @State statusMessage: string = '';
+  @State fullscreenPrivacy: boolean = false;
+  @State hideNotificationContent: boolean = false;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
+  private securityPrefs: SecurityPreferences = SecurityPreferences.getInstance();
 
   aboutToAppear(): void {
     this.hideNsfw = this.repository.getHideNsfw();
     this.autoUpdate = this.repository.getAutoUpdateEnabled();
     this.autoUpdateInterval = this.repository.getAutoUpdateIntervalHours();
+    this.fullscreenPrivacy = this.securityPrefs.isFullscreenPrivacyEnabled();
+    this.hideNotificationContent = this.securityPrefs.hideNotificationContent;
   }
 
   private getUiContext(): common.UIAbilityContext {
     return getContext(this) as common.UIAbilityContext;
+  }
+
+  private async applyFullscreenPrivacy(enabled: boolean): Promise<void> {
+    await SecureWindowHelper.setFullscreenPrivacy(this.getUiContext(), enabled);
   }
 
   build() {
@@ -34,6 +43,48 @@ export struct AdvancedSettingsPage {
             .fontSize(13)
             .fontColor($r('app.color.text_secondary'))
             .width('100%')
+
+          Text($r('app.string.pref_security'))
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .width('100%')
+            .margin({ top: 4 })
+
+          Text($r('app.string.pref_security_summary'))
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+            .width('100%')
+
+          SettingToggleRow({
+            title: $r('app.string.hide_notification_content'),
+            subtitle: $r('app.string.hide_notification_content_desc'),
+            showSubtitle: true,
+            isOn: this.hideNotificationContent,
+            onChanged: async (value: boolean) => {
+              this.hideNotificationContent = value;
+              await this.securityPrefs.setHideNotificationContent(value);
+            }
+          })
+
+          SettingToggleRow({
+            title: $r('app.string.fullscreen_privacy_title'),
+            subtitle: $r('app.string.fullscreen_privacy_summary'),
+            showSubtitle: true,
+            isOn: this.fullscreenPrivacy,
+            onChanged: async (value: boolean) => {
+              this.fullscreenPrivacy = value;
+              await this.securityPrefs.setFullscreenPrivacyEnabled(value);
+              await this.applyFullscreenPrivacy(value);
+            }
+          })
+
+          Text($r('app.string.pref_category_advanced_general'))
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor($r('app.color.text_primary'))
+            .width('100%')
+            .margin({ top: 8 })
 
           SettingToggleRow({
             title: $r('app.string.pref_hide_nsfw'),
@@ -116,7 +167,8 @@ export struct AdvancedSettingsPage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.advanced_settings_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.advanced_settings_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
   }
 }

@@ -8,11 +8,11 @@ import {
   ScrollEffectOptions,
   ScrollEffectType,
   SystemMaterialParams,
+  TextStyleMode,
   TitleBarContentOptions,
   TitleBarStyleOptions
 } from '@kit.UIDesignKit';
-import { MaterialEffectHelper } from './MaterialEffectHelper';
-import { SystemMaterialEffectConfig } from './MaterialEffectHelper';
+import { MaterialEffectHelper, SystemMaterialEffectConfig } from './MaterialEffectHelper';
 
 export class HdsNavigationHelper {
   static tabTitleMode(): HdsNavigationTitleMode {
@@ -47,6 +47,18 @@ export class HdsNavigationHelper {
 
   static tabListScrollTargets(scroller: Scroller): Array<Scroller> {
     return MaterialEffectHelper.isApi23OrAbove() ? [scroller] : [];
+  }
+
+  /** Secondary (router) pages: solid title bar per HDS stack navigation. */
+  static createSecondaryTitleBar(
+    mainTitle: ResourceStr,
+    menuItems?: Array<HdsNavigationBadgeIconOptions>
+  ): HdsNavigationTitleBarOptions {
+    return HdsNavigationHelper.createTitleBar(
+      mainTitle,
+      MaterialEffectHelper.getSecondaryPageEffect(),
+      menuItems
+    );
   }
 
   static createTitleBar(
@@ -92,6 +104,18 @@ export class HdsNavigationHelper {
     const iconOptions: HdsNavigationIconOptions = {
       icon: icon,
       label: '',
+      action: action
+    };
+    const menuItem: HdsNavigationBadgeIconOptions = { content: iconOptions };
+    return menuItem;
+  }
+
+  /** Capsule text button in title bar menu (HDS TextStyleMode.NORMAL). */
+  static createTextMenuItem(label: ResourceStr, action: () => void): HdsNavigationBadgeIconOptions {
+    const iconOptions: HdsNavigationIconOptions = {
+      label: label,
+      type: TextStyleMode.NORMAL,
+      isEnabled: true,
       action: action
     };
     const menuItem: HdsNavigationBadgeIconOptions = { content: iconOptions };

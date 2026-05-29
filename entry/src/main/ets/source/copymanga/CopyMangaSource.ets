@@ -1,17 +1,26 @@
 import { createSource, Source } from '../../model/Source';
+import { MangaStatus } from '../../common/MangaStatus';
 import { SourceIds } from '../SourceIds';
 import { MangaCatalogItem, MangaCatalogPage, createCatalogItem } from '../MangaCatalogItem';
 import { MangaSource } from '../MangaSource';
 import { SourceChapter, createSourceChapter } from '../SourceChapter';
 import { CopyMangaApi } from './CopyMangaApi';
-import { CopyMangaChapterDto, CopyMangaDto, CopyMangaListDto, CopyMangaWrapperDto } from './CopyMangaDto';
+import {
+  CopyMangaChapterDto,
+  CopyMangaDto,
+  CopyMangaListDto,
+  CopyMangaValueDto,
+  CopyMangaWrapperDto
+} from './CopyMangaDto';
 import { CopyMangaFilterState } from './CopyMangaFilters';
+import { CopyMangaConstants } from './CopyMangaConstants';
 
 const SOURCE_NAME = '拷贝漫画';
-const BASE_URL = 'https://www.mangacopy.com';
+/** index.json baseUrl; default WebView host for 热辣漫画. */
+const BASE_URL = CopyMangaConstants.DEFAULT_WEB_BASE_URL;
 
 /**
- * Built-in 拷贝漫画 source (copymanga-copy20 v1.4.80 API).
+ * Built-in 拷贝漫画 source (copymanga-copy20 v1.4.80).
  */
 export class CopyMangaSource implements MangaSource {
   private readonly api = new CopyMangaApi();
@@ -28,7 +37,7 @@ export class CopyMangaSource implements MangaSource {
       true,
       BASE_URL,
       'eu.kanade.tachiyomi.extension.zh.copymanga',
-      false,
+      true,
       false,
       'chinese'
     );
@@ -88,19 +97,15 @@ export class CopyMangaSource implements MangaSource {
   async fetchMangaDetails(comicUrl: string): Promise<MangaCatalogItem> {
     const pathWord = CopyMangaApi.extractPathWord(comicUrl);
     const wrapper = await this.api.fetchMangaDetails(pathWord);
-    const descriptor = this.getDescriptor();
-    const item = this.dtoToCatalog(wrapper.comic, descriptor.id, descriptor.name);
-    if (wrapper.comic.brief !== undefined) {
-      item.description = wrapper.comic.brief;
-    }
-    return item;
+    return this.dtoToCatalog(this.resolveComic(wrapper), this.getDescriptor());
   }
 
   async fetchChapterList(comicUrl: string): Promise<SourceChapter[]> {
     const pathWord = CopyMangaApi.extractPathWord(comicUrl);
     const wrapper = await this.api.fetchMangaDetails(pathWord);
+    const mangaTitle = this.api.formatMangaText(this.resolveComic(wrapper).name);
     const groups = wrapper.groups ?? {};
-    const dtos = await this.api.fetchAllChapters(pathWord, groups);
+    const dtos = await this.api.fetchAllChapters(pathWord, mangaTitle, groups);
     const chapters: SourceChapter[] = [];
     for (let i = 0; i < dtos.length; i++) {
       chapters.push(this.dtoToSourceChapter(dtos[i], i));
@@ -112,6 +117,10 @@ export class CopyMangaSource implements MangaSource {
     return await this.api.fetchChapterPages(chapterUrl);
   }
 
+  async fetchChapterComments(chapterId: string): Promise<string[]> {
+    return await this.api.fetchChapterComments(chapterId);
+  }
+
   getApi(): CopyMangaApi {
     return this.api;
   }
@@ -120,7 +129,10 @@ export class CopyMangaSource implements MangaSource {
     const pageResult = new MangaCatalogPage();
     const descriptor = this.getDescriptor();
     for (let i = 0; i < list.list.length; i++) {
-      pageResult.items.push(this.dtoToCatalog(list.list[i].comic, descriptor.id, descriptor.name));
+      const comic = list.list[i].comic;
+      if (comic !== undefined) {
+        pageResult.items.push(this.dtoToCatalog(comic, descriptor));
+      }
     }
     pageResult.hasNextPage = list.offset + list.limit < list.total;
     return pageResult;
@@ -130,7 +142,7 @@ export class CopyMangaSource implements MangaSource {
     const pageResult = new MangaCatalogPage();
     const descriptor = this.getDescriptor();
     for (let i = 0; i < list.list.length; i++) {
-      pageResult.items.push(this.dtoToCatalog(list.list[i], descriptor.id, descriptor.name));
+      pageResult.items.push(this.dtoToCatalog(list.list[i], descriptor));
     }
     pageResult.hasNextPage = list.offset + list.limit < list.total;
     return pageResult;
@@ -148,16 +160,57 @@ export class CopyMangaSource implements MangaSource {
     );
   }
 
-  private dtoToCatalog(dto: CopyMangaDto, sourceId: number, sourceName: string): MangaCatalogItem {
-    const author = dto.author.join(', ');
+  private resolveComic(wrapper: CopyMangaWrapperDto): CopyMangaDto {
+    if (wrapper.comic === undefined) {
+      throw new Error('拷贝漫画：无法解析漫画详情');
+    }
+    return wrapper.comic;
+  }
+
+  private dtoToCatalog(dto: CopyMangaDto, descriptor: Source): MangaCatalogItem {
+    const authors: string[] = [];
+    const authorList = dto.author ?? [];
+    for (let i = 0; i < authorList.length; i++) {
+      authors.push(authorList[i].name);
+    }
     const cover = CopyMangaApi.normalizeCover(dto.cover);
-    return createCatalogItem(
-      dto.name,
-      author,
+    const item = createCatalogItem(
+      this.api.formatMangaText(dto.name),
+      authors.join(', '),
       cover,
       `/comic/${dto.path_word}`,
-      sourceId,
-      sourceName
+      descriptor.id,
+      descriptor.name,
+      dto.brief !== undefined ? this.api.formatMangaText(dto.brief) : '',
+      CopyMangaSource.buildGenre(dto)
     );
+    item.status = CopyMangaSource.mapStatus(dto.status);
+    return item;
+  }
+
+  private static buildGenre(dto: CopyMangaDto): string {
+    const parts: string[] = [];
+    if (dto.region !== undefined && dto.region.display.length > 0) {
+      parts.push(dto.region.display);
+    }
+    if (dto.theme !== undefined) {
+      for (let i = 0; i < dto.theme.length; i++) {
+        parts.push(dto.theme[i].name);
+      }
+    }
+    return parts.join(', ');
+  }
+
+  private static mapStatus(status?: CopyMangaValueDto): number {
+    if (status === undefined) {
+      return MangaStatus.UNKNOWN;
+    }
+    if (status.value === 0) {
+      return MangaStatus.ONGOING;
+    }
+    if (status.value === 1 || status.value === 2) {
+      return MangaStatus.COMPLETED;
+    }
+    return MangaStatus.UNKNOWN;
   }
 }

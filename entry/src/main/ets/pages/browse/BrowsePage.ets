@@ -95,6 +95,23 @@ export struct BrowsePage {
           })
 
           Button({ type: ButtonType.Capsule }) {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.arrow_right'))
+                .fontSize(16)
+                .fontColor([$r('app.color.accent')])
+              Text($r('app.string.action_migrate'))
+                .fontSize(14)
+                .fontColor($r('app.color.accent'))
+            }
+          }
+          .layoutWeight(1)
+          .height(40)
+          .backgroundColor($r('app.color.surface_variant'))
+          .onClick(() => {
+            router.pushUrl({ url: 'pages/migration/MigrateSourceListPage' });
+          })
+
+          Button({ type: ButtonType.Capsule }) {
             SymbolGlyph($r('sys.symbol.gearshape'))
               .fontSize(16)
               .fontColor([$r('app.color.text_primary')])

@@ -34,10 +34,10 @@ export class CopyMangaFilterState {
   static rankOptions(): CopyMangaFilterOption[] {
     return [
       new CopyMangaFilterOption('不查看', ''),
-      new CopyMangaFilterOption('日榜', 'day'),
-      new CopyMangaFilterOption('周榜', 'week'),
-      new CopyMangaFilterOption('月榜', 'month'),
-      new CopyMangaFilterOption('总榜', 'total')
+      new CopyMangaFilterOption('日榜(上升最快)', 'day'),
+      new CopyMangaFilterOption('周榜(最近7天)', 'week'),
+      new CopyMangaFilterOption('月榜(最近30天)', 'month'),
+      new CopyMangaFilterOption('总榜单(即热门排序)', 'total')
     ];
   }
 

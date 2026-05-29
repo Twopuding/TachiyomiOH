@@ -5,9 +5,14 @@ import { SourceIdGenerator } from './SourceIdGenerator';
  * new sources use {@link SourceIdGenerator} aligned with upstream HttpSource.
  */
 export class SourceIds {
+  /** @see TachiyomiSY exh.source.MERGED_SOURCE_ID (LEWD_SOURCE_SERIES + 69) */
+  static readonly MERGED: number = 6969;
+  static readonly MERGED_NAME = 'Merged';
+
   static readonly COPYMANGA_NAME = '拷贝漫画';
   static readonly COPYMANGA_LANG = 'zh';
-  static readonly COPYMANGA_VERSION = 1;
+  /** Matches copymanga-copy20 extension code 80. */
+  static readonly COPYMANGA_VERSION = 80;
 
   static readonly MANGADEX_NAME = 'MangaDex';
   static readonly MANGADEX_LANG = 'all';

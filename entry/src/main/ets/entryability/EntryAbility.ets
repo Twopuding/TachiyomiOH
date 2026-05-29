@@ -7,6 +7,7 @@ import { SafeAreaInsets } from '../common/SafeAreaInsets';
 import { SystemBarHelper } from '../common/SystemBarHelper';
 import { MangaRepository } from '../repository/MangaRepository';
 import { TrackService } from '../track/TrackService';
+import { SecureWindowHelper } from '../common/SecureWindowHelper';
 
 const DOMAIN = 0x0000;
 const TAG = 'EntryAbility';
@@ -20,7 +21,9 @@ export default class EntryAbility extends UIAbility {
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'Failed to set colorMode. Cause: %{public}s', JSON.stringify(err));
     }
-    MangaRepository.getInstance().init(this.context).catch((err: Error) => {
+    MangaRepository.getInstance().init(this.context).then(() => {
+      return SecureWindowHelper.applyForContext(this.context);
+    }).catch((err: Error) => {
       hilog.error(DOMAIN, TAG, 'Failed to init database: %{public}s', err.message);
     });
     this.handleTrackOAuthWant(want);
@@ -71,6 +74,7 @@ export default class EntryAbility extends UIAbility {
       await mainWindow.setWindowBackgroundColor('#00000000');
       await SystemBarHelper.applyForWindow(mainWindow, this.context.config.colorMode);
       SafeAreaInsets.initFromWindow(mainWindow);
+      await SecureWindowHelper.applyForWindowStage(windowStage);
       hilog.info(DOMAIN, TAG, 'Immersive window setup completed');
     } catch (error) {
       hilog.error(DOMAIN, TAG, 'Failed to setup immersive window: %{public}s',
@@ -100,9 +104,17 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     hilog.info(DOMAIN, TAG, 'Ability onForeground');
+    SecureWindowHelper.applyForContext(this.context).catch((err: Error) => {
+      hilog.error(DOMAIN, TAG, 'Secure screen: %{public}s', err.message);
+    });
   }
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'Ability onBackground');
+    if (this.windowStageRef !== null && SecureWindowHelper.isFullscreenPrivacyEnabled()) {
+      SecureWindowHelper.applyForWindowStage(this.windowStageRef).catch((err: Error) => {
+        hilog.error(DOMAIN, TAG, 'Privacy on background: %{public}s', err.message);
+      });
+    }
   }
 }

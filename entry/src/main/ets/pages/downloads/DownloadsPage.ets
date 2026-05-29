@@ -1,7 +1,6 @@
 import router from '@ohos.router';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { SafeAreaInsets } from '../../common/SafeAreaInsets';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { ChapterDownloadEntry } from '../../model/ChapterDownload';
@@ -15,7 +14,6 @@ export struct DownloadsPage {
   @State loading: boolean = true;
   @StorageLink(SafeAreaInsets.STATUS_BAR_HEIGHT_VP) statusBarHeightVp: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     SafeAreaInsets.refreshFromContext(getContext(this));
@@ -138,7 +136,8 @@ export struct DownloadsPage {
       .height('100%')
       .padding({ left: 16, right: 16, top: 8, bottom: 24 })
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.downloads_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.downloads_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
     .padding({ top: SafeAreaInsets.topInsetVp(this.statusBarHeightVp) })
   }

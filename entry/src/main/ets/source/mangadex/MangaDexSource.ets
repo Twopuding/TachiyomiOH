@@ -1,8 +1,10 @@
+import { GenreTagHelper } from '../../common/GenreTagHelper';
 import { createSource, Source } from '../../model/Source';
 import { SourceIds } from '../SourceIds';
 import { MangaCatalogItem, MangaCatalogPage, createCatalogItem } from '../MangaCatalogItem';
 import { MangaSource } from '../MangaSource';
 import { SourceChapter, createSourceChapter } from '../SourceChapter';
+import { RecommendItem } from '../../model/RecommendItem';
 import { MangaDexApi } from './MangaDexApi';
 import {
   MangaDexAuthorAttributes,
@@ -11,7 +13,8 @@ import {
   MangaDexCoverAttributes,
   MangaDexEntity,
   MangaDexIncludedEntity,
-  MangaDexMangaAttributes
+  MangaDexMangaAttributes,
+  MangaDexTagRef
 } from './MangaDexDto';
 
 const SOURCE_NAME = 'MangaDex';
@@ -86,6 +89,57 @@ export class MangaDexSource implements MangaSource {
     return await this.api.fetchChapterPages(chapterId);
   }
 
+  /**
+   * MangaDex similar + related recommendations.
+   * @see TachiyomiSY exh/md/similar/MangaDexSimilarPagingSource.kt
+   */
+  async fetchRecommendations(comicUrl: string): Promise<RecommendItem[]> {
+    const mangaId = MangaDexApi.extractMangaId(comicUrl);
+    const similarIds = await this.api.fetchSimilarMangaIds(mangaId);
+    const relatedIds = await this.api.fetchRelatedMangaIds(mangaId);
+    const seen: Record<string, boolean> = {};
+    const ids: string[] = [];
+    const mergeIds = (list: string[]): void => {
+      for (let i = 0; i < list.length; i++) {
+        const id = list[i];
+        if (id !== mangaId && seen[id] !== true) {
+          seen[id] = true;
+          ids.push(id);
+        }
+      }
+    };
+    mergeIds(relatedIds);
+    mergeIds(similarIds);
+    if (ids.length === 0) {
+      return [];
+    }
+    const list = await this.api.fetchMangasByIds(ids);
+    const descriptor = this.getDescriptor();
+    const covers = this.filterIncludedCovers(list.included);
+    const authors = this.filterIncludedAuthors(list.included);
+    const items: RecommendItem[] = [];
+    for (let i = 0; i < list.data.length; i++) {
+      const entity = list.data[i];
+      const catalog = this.entityToCatalog(
+        entity,
+        descriptor.id,
+        descriptor.name,
+        list.included,
+        covers,
+        authors
+      );
+      const item = new RecommendItem();
+      item.title = catalog.title;
+      item.coverUrl = catalog.coverUrl;
+      item.url = MangaDexApi.mangaWebUrl(entity.id);
+      item.sourceName = SOURCE_NAME;
+      if (item.title.length > 0) {
+        items.push(item);
+      }
+    }
+    return items;
+  }
+
   private mapMangaPage(
     list: MangaDexCollectionResponse<MangaDexEntity<MangaDexMangaAttributes>>,
     page: number
@@ -123,6 +177,7 @@ export class MangaDexSource implements MangaSource {
     const authors = authorCache ?? this.filterIncludedAuthors(included);
     const cover = MangaDexApi.resolveCoverUrl(entity.id, entity, covers);
     const author = MangaDexApi.resolveAuthors(entity, authors);
+    const genre = MangaDexSource.formatTagsAsGenre(entity.attributes.tags);
     return createCatalogItem(
       title,
       author,
@@ -130,8 +185,33 @@ export class MangaDexSource implements MangaSource {
       `/manga/${entity.id}`,
       sourceId,
       sourceName,
-      description
+      description,
+      genre
     );
+  }
+
+  private static formatTagsAsGenre(tags?: MangaDexTagRef[]): string {
+    if (tags === undefined || tags.length === 0) {
+      return '';
+    }
+    const labels: string[] = [];
+    for (let i = 0; i < tags.length; i++) {
+      const ref = tags[i];
+      const attrs = ref.attributes;
+      if (attrs === undefined) {
+        continue;
+      }
+      const name = MangaDexApi.pickLocalizedText(attrs.name);
+      if (name.length === 0) {
+        continue;
+      }
+      const group = attrs.group ?? '';
+      const label = group.length > 0 ? `${group}: ${name}` : name;
+      if (labels.indexOf(label) < 0) {
+        labels.push(label);
+      }
+    }
+    return GenreTagHelper.join(labels);
   }
 
   private chapterEntityToSource(

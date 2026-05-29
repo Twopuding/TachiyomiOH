@@ -1,6 +1,5 @@
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { AppPreferences, LibraryViewFilter } from '../../common/AppPreferences';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { Source } from '../../model/Source';
@@ -12,10 +11,10 @@ export struct LibrarySettingsPage {
   @State eligibleSources: Source[] = [];
   private repository: MangaRepository = MangaRepository.getInstance();
   private appPrefs: AppPreferences = AppPreferences.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
-  aboutToAppear(): void {
+  async aboutToAppear(): Promise<void> {
     this.viewFilter = this.repository.getLibraryViewFilter();
+    await this.repository.repairLatestSourcePickerState();
     this.eligibleSources = this.repository.getSources().filter((s: Source) =>
       s.supportsLatest && (!this.appPrefs.hideNsfw || !s.isNsfw)
     );
@@ -96,8 +95,11 @@ export struct LibrarySettingsPage {
                   isOn: this.appPrefs.isLatestSourceSelected(source.id, true)
                 })
                   .selectedColor($r('app.color.accent'))
-                  .onChange(async () => {
-                    await this.repository.toggleLatestFeedSource(source.id);
+                  .onChange((isOn: boolean) => {
+                    const currentlySelected = this.appPrefs.isLatestSourceSelected(source.id, true);
+                    if (isOn !== currentlySelected) {
+                      this.repository.setLatestFeedSourceSelected(source.id, isOn);
+                    }
                   })
               }
               .width('100%')
@@ -115,7 +117,8 @@ export struct LibrarySettingsPage {
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.library_settings_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.library_settings_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
   }
 }

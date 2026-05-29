@@ -78,6 +78,23 @@ export class HttpClient {
     return await this.requestText(url, http.RequestMethod.PUT, body, options);
   }
 
+  async patch(url: string, body: string, options?: HttpRequestOptions): Promise<string> {
+    const headers: Record<string, string> = { 'X-HTTP-Method-Override': 'PATCH' };
+    if (options?.headers !== undefined) {
+      const extra = options.headers;
+      const keys = Object.keys(extra);
+      for (let i = 0; i < keys.length; i++) {
+        headers[keys[i]] = extra[keys[i]];
+      }
+    }
+    const merged: HttpRequestOptions = {
+      connectTimeoutMs: options?.connectTimeoutMs,
+      readTimeoutMs: options?.readTimeoutMs,
+      headers: headers
+    };
+    return await this.requestText(url, http.RequestMethod.POST, body, merged);
+  }
+
   private async requestText(
     url: string,
     method: http.RequestMethod,

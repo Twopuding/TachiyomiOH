@@ -2,10 +2,18 @@ import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { Source } from '../model/Source';
 import { BackupSourceFlag, BackupSourcePrefs } from '../model/BackupPayload';
+import {
+  MigrationFlag,
+  defaultMigrationFlags,
+  migrationFlagFromBit,
+  migrationFlagToBit
+} from '../model/MigrationFlag';
 
 const PREFS_NAME = 'source_prefs';
 const KEY_ENABLED = 'enabled_map';
 const KEY_PINNED = 'pinned_map';
+/** @see TachiyomiSY SourcePreferences.migrationFlags */
+const KEY_MIGRATION_FLAGS = 'migration_flags';
 
 interface SourceFlagMap {
   entries: SourceFlagEntry[];
@@ -159,6 +167,30 @@ export class SourcePreferencesRepository {
     }
     await this.saveMap(KEY_ENABLED, this.enabledMap);
     await this.saveMap(KEY_PINNED, this.pinnedMap);
+  }
+
+  async getMigrationFlags(): Promise<Set<MigrationFlag>> {
+    await this.ensureReady();
+    const bit = await this.prefs!.get(KEY_MIGRATION_FLAGS, migrationFlagToBit(defaultMigrationFlags())) as number;
+    const flags = migrationFlagFromBit(bit);
+    return flags.size > 0 ? flags : defaultMigrationFlags();
+  }
+
+  async setMigrationFlags(flags: Set<MigrationFlag>): Promise<void> {
+    await this.ensureReady();
+    await this.prefs!.put(KEY_MIGRATION_FLAGS, migrationFlagToBit(flags));
+    await this.prefs!.flush();
+  }
+
+  async toggleMigrationFlag(flag: MigrationFlag): Promise<Set<MigrationFlag>> {
+    const current = await this.getMigrationFlags();
+    if (current.has(flag)) {
+      current.delete(flag);
+    } else {
+      current.add(flag);
+    }
+    await this.setMigrationFlags(current);
+    return current;
   }
 
   private async ensureReady(): Promise<void> {

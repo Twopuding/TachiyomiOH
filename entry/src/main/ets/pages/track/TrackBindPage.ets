@@ -1,7 +1,6 @@
 import router from '@ohos.router';
 import { HdsNavigation } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
-import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { MangaRepository } from '../../repository/MangaRepository';
 import { TrackSearchResult } from '../../model/MangaTrack';
 import { trackerDisplayName } from '../../model/TrackConstants';
@@ -23,7 +22,6 @@ export struct TrackBindPage {
   @State searching: boolean = false;
   @State errorMessage: string = '';
   private repository: MangaRepository = MangaRepository.getInstance();
-  private navEffect = MaterialEffectHelper.getNavigationEffect();
 
   aboutToAppear(): void {
     const params = router.getParams() as TrackBindParams;
@@ -146,7 +144,8 @@ export struct TrackBindPage {
       .height('100%')
       .padding(16)
     }
-    .titleBar(HdsNavigationHelper.createTitleBar($r('app.string.track_bind_title'), this.navEffect))
+    .backgroundColor($r('app.color.page_background'))
+    .titleBar(HdsNavigationHelper.createSecondaryTitleBar($r('app.string.track_bind_title')))
     .titleMode(HdsNavigationHelper.tabTitleMode())
   }
 }

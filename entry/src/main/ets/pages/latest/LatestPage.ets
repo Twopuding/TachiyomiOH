@@ -1,5 +1,5 @@
 import router from '@ohos.router';
-import { HdsNavigation } from '@kit.UIDesignKit';
+import { HdsNavigation, HdsNavigationBadgeIconOptions } from '@kit.UIDesignKit';
 import { HdsNavigationHelper } from '../../common/HdsNavigationHelper';
 import { MaterialEffectHelper } from '../../common/MaterialEffectHelper';
 import { AppPreferences } from '../../common/AppPreferences';
@@ -13,7 +13,11 @@ import { MangaCoverCard } from '../../components/MangaCoverCard';
 import { AppConstants } from '../../common/AppConstants';
 import { PageContentInsets } from '../../common/PageContentInsets';
 import { SafeAreaInsets } from '../../common/SafeAreaInsets';
+import { LatestTabRefreshSignal } from '../../common/LatestTabRefreshSignal';
 import { UpdatesContent } from '../updates/UpdatesContent';
+
+/** Minimum pull distance (vp) before release triggers refresh. */
+const LATEST_PULL_REFRESH_OFFSET_VP: number = 64;
 
 @Component
 export struct LatestPage {
@@ -22,9 +26,14 @@ export struct LatestPage {
   @State cursors: LatestSourceCursor[] = [];
   @State isLoading: boolean = true;
   @State isLoadingMore: boolean = false;
+  @State isPullRefreshing: boolean = false;
   @State errorMessage: string = '';
   @State showSourcePicker: boolean = false;
   @State eligibleSources: Source[] = [];
+  @State feedInitialized: boolean = false;
+  /** Bumps on latest-source toggle so sheet switches rebind from persisted prefs. */
+  @State sourcePickerRevision: number = 0;
+  @StorageLink(LatestTabRefreshSignal.NONCE_KEY) @Watch('onExternalRefreshRequest') refreshNonce: number = 0;
   private repository: MangaRepository = MangaRepository.getInstance();
   private feedService: LatestFeedService = LatestFeedService.getInstance();
   private appPrefs: AppPreferences = AppPreferences.getInstance();
@@ -34,16 +43,34 @@ export struct LatestPage {
   @StorageLink(SafeAreaInsets.NAVIGATION_BAR_HEIGHT_VP) navigationBarHeightVp: number = 0;
 
   aboutToAppear(): void {
-    this.reloadFeed();
+    if (!this.feedInitialized) {
+      this.reloadFeed(true);
+    }
   }
 
-  private async reloadFeed(): Promise<void> {
-    this.isLoading = true;
+  private onExternalRefreshRequest(): void {
+    if (this.sectionIndex === AppConstants.LATEST_SECTION_FEED) {
+      this.refreshFeedFromUser();
+    }
+  }
+
+  private refreshFeedFromUser(): void {
+    if (this.isLoadingMore) {
+      return;
+    }
+    this.reloadFeed(false);
+  }
+
+  private async reloadFeed(showFullScreenLoading: boolean): Promise<void> {
+    if (showFullScreenLoading) {
+      this.isLoading = true;
+    }
     this.errorMessage = '';
     try {
       const result = await this.feedService.fetchInitial();
       this.catalogItems = result.items;
       this.cursors = result.cursors;
+      this.feedInitialized = true;
       if (this.catalogItems.length === 0 && this.feedService.getEligibleSources().length === 0) {
         this.errorMessage = '';
       }
@@ -51,9 +78,21 @@ export struct LatestPage {
       this.errorMessage = err instanceof Error ? err.message : String(err);
       this.catalogItems = [];
       this.cursors = [];
+      this.feedInitialized = true;
     } finally {
-      this.isLoading = false;
+      if (showFullScreenLoading) {
+        this.isLoading = false;
+      }
+      this.isPullRefreshing = false;
     }
+  }
+
+  private async onPullRefresh(): Promise<void> {
+    if (this.sectionIndex === AppConstants.LATEST_SECTION_UPDATES) {
+      this.isPullRefreshing = false;
+      return;
+    }
+    await this.reloadFeed(false);
   }
 
   private async loadMore(): Promise<void> {
@@ -72,11 +111,27 @@ export struct LatestPage {
     }
   }
 
-  private openSourcePicker(): void {
+  private async openSourcePicker(): Promise<void> {
+    await this.repository.repairLatestSourcePickerState();
     this.eligibleSources = this.repository.getSources().filter((s: Source) =>
       s.supportsLatest && (!this.appPrefs.hideNsfw || !s.isNsfw)
     );
     this.showSourcePicker = true;
+  }
+
+  private isLatestSourceOn(sourceId: number): boolean {
+    return this.appPrefs.isLatestSourceSelected(sourceId, true);
+  }
+
+  private async applyLatestSourceSelection(sourceId: number, selected: boolean): Promise<void> {
+    if (selected === this.isLatestSourceOn(sourceId)) {
+      return;
+    }
+    await this.repository.setLatestFeedSourceSelected(sourceId, selected);
+    this.sourcePickerRevision++;
+    if (this.sectionIndex === AppConstants.LATEST_SECTION_FEED) {
+      await this.reloadFeed(false);
+    }
   }
 
   private catalogToManga(item: MangaCatalogItem): Manga {
@@ -103,33 +158,27 @@ export struct LatestPage {
     });
   }
 
-  @Builder
-  SectionSwitcher() {
-    Row({ space: 8 }) {
-      Button($r('app.string.tab_latest'))
-        .type(ButtonType.Capsule)
-        .fontColor(this.sectionIndex === AppConstants.LATEST_SECTION_FEED ? Color.White : $r('app.color.text_primary'))
-        .backgroundColor(this.sectionIndex === AppConstants.LATEST_SECTION_FEED ?
-          $r('app.color.accent') : $r('app.color.surface_variant'))
-        .onClick(() => {
-          this.sectionIndex = AppConstants.LATEST_SECTION_FEED;
-        })
-      Button($r('app.string.tab_updates'))
-        .type(ButtonType.Capsule)
-        .fontColor(this.sectionIndex === AppConstants.LATEST_SECTION_UPDATES ? Color.White : $r('app.color.text_primary'))
-        .backgroundColor(this.sectionIndex === AppConstants.LATEST_SECTION_UPDATES ?
-          $r('app.color.accent') : $r('app.color.surface_variant'))
-        .onClick(() => {
-          this.sectionIndex = AppConstants.LATEST_SECTION_UPDATES;
-        })
+  private toggleSection(): void {
+    this.sectionIndex = this.sectionIndex === AppConstants.LATEST_SECTION_FEED ?
+      AppConstants.LATEST_SECTION_UPDATES : AppConstants.LATEST_SECTION_FEED;
+  }
+
+  private buildTitleMenuItems(): HdsNavigationBadgeIconOptions[] {
+    const items: HdsNavigationBadgeIconOptions[] = [
+      HdsNavigationHelper.createTextMenuItem(
+        this.sectionIndex === AppConstants.LATEST_SECTION_FEED ?
+          $r('app.string.tab_latest') : $r('app.string.tab_updates'),
+        () => {
+          this.toggleSection();
+        }
+      )
+    ];
+    if (this.sectionIndex === AppConstants.LATEST_SECTION_FEED) {
+      items.push(HdsNavigationHelper.createMenuItem($r('sys.symbol.sort'), () => {
+        this.openSourcePicker();
+      }));
     }
-    .width('100%')
-    .padding({
-      left: PageContentInsets.tabPageHorizontalVp(),
-      right: PageContentInsets.tabPageHorizontalVp(),
-      top: PageContentInsets.tabPageTopVp()
-    })
-    .margin({ bottom: 12 })
+    return items;
   }
 
   @Builder
@@ -154,16 +203,16 @@ export struct LatestPage {
             .layoutWeight(1)
           Toggle({
             type: ToggleType.Switch,
-            isOn: this.appPrefs.isLatestSourceSelected(source.id, true)
+            isOn: this.isLatestSourceOn(source.id)
           })
             .selectedColor($r('app.color.accent'))
-            .onChange(async () => {
-              await this.repository.toggleLatestFeedSource(source.id);
+            .onChange((isOn: boolean) => {
+              this.applyLatestSourceSelection(source.id, isOn);
             })
         }
         .width('100%')
         .padding({ top: 4, bottom: 4 })
-      }, (source: Source) => `latest_src_${source.id}`)
+      }, (source: Source) => `latest_src_${source.id}_${this.sourcePickerRevision}`)
 
       Button($r('app.string.action_close'))
         .type(ButtonType.Capsule)
@@ -172,13 +221,93 @@ export struct LatestPage {
         .fontColor($r('app.color.text_primary'))
         .onClick(() => {
           this.showSourcePicker = false;
-          this.reloadFeed();
         })
     }
     .width('100%')
     .padding(16)
     .backgroundColor($r('app.color.surface'))
     .borderRadius({ topLeft: 16, topRight: 16 })
+  }
+
+  @Builder
+  LatestFeedBody() {
+    if (this.isLoading) {
+      Column() {
+        LoadingProgress()
+          .width(48)
+          .height(48)
+          .color($r('app.color.accent'))
+      }
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+    } else if (this.catalogItems.length === 0) {
+      Column() {
+        EmptyStateView({
+          title: $r('app.string.latest_empty_title'),
+          description: $r('app.string.latest_empty_desc'),
+          symbol: $r('sys.symbol.star')
+        })
+      }
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.Center)
+    } else {
+      Scroll(this.listScroller) {
+        Column({ space: 12 }) {
+          GridRow({
+            columns: { sm: AppConstants.GRID_COLUMNS_PHONE, md: AppConstants.GRID_COLUMNS_TABLET },
+            gutter: { x: 12, y: 16 }
+          }) {
+            ForEach(this.catalogItems, (item: MangaCatalogItem, index: number) => {
+              GridCol() {
+                Column({ space: 4 }) {
+                  MangaCoverCard({
+                    manga: this.catalogToManga(item),
+                    showContinue: false,
+                    onItemClick: () => {
+                      this.openDetail(item);
+                    }
+                  })
+                  if (item.sourceName.length > 0) {
+                    Text(item.sourceName)
+                      .fontSize(10)
+                      .fontColor($r('app.color.text_tertiary'))
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                  }
+                }
+              }
+            }, (item: MangaCatalogItem, index: number) =>
+              `${item.sourceId}_${item.url}_${index}`)
+          }
+
+          if (this.feedService.hasMorePages(this.cursors)) {
+            Button(this.isLoadingMore ? $r('app.string.latest_loading') : $r('app.string.latest_load_more'))
+              .type(ButtonType.Capsule)
+              .width('100%')
+              .height(40)
+              .backgroundColor($r('app.color.surface_variant'))
+              .fontColor($r('app.color.text_primary'))
+              .enabled(!this.isLoadingMore)
+              .onClick(() => {
+                this.loadMore();
+              })
+          }
+        }
+        .width('100%')
+        .padding({
+          left: PageContentInsets.tabPageHorizontalVp(),
+          right: PageContentInsets.tabPageHorizontalVp(),
+          top: PageContentInsets.tabPageListContentTopVp(),
+          bottom: PageContentInsets.tabPageBottomVp(this.navigationBarHeightVp)
+        })
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+      .clip(false)
+    }
   }
 
   private getActiveScrollTargets(): Array<Scroller> {
@@ -191,86 +320,21 @@ export struct LatestPage {
   build() {
     HdsNavigation() {
       Column() {
-        this.SectionSwitcher()
-
         if (this.sectionIndex === AppConstants.LATEST_SECTION_UPDATES) {
           UpdatesContent({ listScroller: this.updatesScroller })
-        } else if (this.isLoading) {
-          Column() {
-            LoadingProgress()
-              .width(48)
-              .height(48)
-              .color($r('app.color.accent'))
-          }
-          .layoutWeight(1)
-          .justifyContent(FlexAlign.Center)
-        } else if (this.catalogItems.length === 0) {
-          Column() {
-            EmptyStateView({
-              title: $r('app.string.latest_empty_title'),
-              description: $r('app.string.latest_empty_desc'),
-              symbol: $r('sys.symbol.star')
-            })
-          }
-          .layoutWeight(1)
-          .justifyContent(FlexAlign.Center)
-        } else {
-          Scroll(this.listScroller) {
-            Column({ space: 12 }) {
-              GridRow({
-                columns: { sm: AppConstants.GRID_COLUMNS_PHONE, md: AppConstants.GRID_COLUMNS_TABLET },
-                gutter: { x: 12, y: 16 }
-              }) {
-                ForEach(this.catalogItems, (item: MangaCatalogItem, index: number) => {
-                  GridCol() {
-                    Column({ space: 4 }) {
-                      MangaCoverCard({
-                        manga: this.catalogToManga(item),
-                        showContinue: false,
-                        onItemClick: () => {
-                          this.openDetail(item);
-                        }
-                      })
-                      if (item.sourceName.length > 0) {
-                        Text(item.sourceName)
-                          .fontSize(10)
-                          .fontColor($r('app.color.text_tertiary'))
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                          .width('100%')
-                      }
-                    }
-                  }
-                }, (item: MangaCatalogItem, index: number) =>
-                  `${item.sourceId}_${item.url}_${index}`)
-              }
-
-              if (this.feedService.hasMorePages(this.cursors)) {
-                Button(this.isLoadingMore ? $r('app.string.latest_loading') : $r('app.string.latest_load_more'))
-                  .type(ButtonType.Capsule)
-                  .width('100%')
-                  .height(40)
-                  .backgroundColor($r('app.color.surface_variant'))
-                  .fontColor($r('app.color.text_primary'))
-                  .enabled(!this.isLoadingMore)
-                  .onClick(() => {
-                    this.loadMore();
-                  })
-              }
-            }
+            .layoutWeight(1)
             .width('100%')
-            .padding({
-              left: PageContentInsets.tabPageHorizontalVp(),
-              right: PageContentInsets.tabPageHorizontalVp(),
-              top: PageContentInsets.tabPageListContentTopVp(),
-              bottom: PageContentInsets.tabPageBottomVp(this.navigationBarHeightVp)
-            })
+        } else {
+          Refresh({ refreshing: $$this.isPullRefreshing }) {
+            this.LatestFeedBody()
           }
           .layoutWeight(1)
           .width('100%')
-          .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.Spring)
-          .clip(false)
+          .refreshOffset(LATEST_PULL_REFRESH_OFFSET_VP)
+          .pullToRefresh(true)
+          .onRefreshing(() => {
+            this.onPullRefresh();
+          })
         }
       }
       .width('100%')
@@ -279,24 +343,16 @@ export struct LatestPage {
       .bindSheet(this.showSourcePicker, this.SourcePickerPanel(), {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
-        showClose: true,
+        showClose: false,
         onDisappear: () => {
           this.showSourcePicker = false;
-        }
-      })
-      .onVisibleAreaChange([0.0, 1.0], (isVisible: boolean) => {
-        if (isVisible) {
-          this.reloadFeed();
         }
       })
     }
     .titleBar(HdsNavigationHelper.createTabListTitleBar(
       $r('app.string.tab_latest'),
       this.navEffect,
-      this.sectionIndex === AppConstants.LATEST_SECTION_FEED ?
-        [HdsNavigationHelper.createMenuItem($r('sys.symbol.sort'), () => {
-          this.openSourcePicker();
-        })] : undefined
+      this.buildTitleMenuItems()
     ))
     .titleMode(HdsNavigationHelper.tabTitleMode())
     .hideBackButton(true)

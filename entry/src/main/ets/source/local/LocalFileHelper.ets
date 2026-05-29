@@ -2,6 +2,7 @@ import { fileIo } from '@kit.CoreFileKit';
 
 const IMAGE_EXTENSIONS: string[] = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
 const ARCHIVE_EXTENSIONS: string[] = ['zip', 'cbz', 'cb7'];
+const EPUB_EXTENSIONS: string[] = ['epub'];
 
 export class LocalMangaEntry {
   title: string = '';
@@ -57,6 +58,10 @@ export class LocalFileHelper {
   static isArchiveFile(name: string): boolean {
     const ext = LocalFileHelper.extension(name);
     return ARCHIVE_EXTENSIONS.indexOf(ext) >= 0;
+  }
+
+  static isEpubFile(name: string): boolean {
+    return EPUB_EXTENSIONS.indexOf(LocalFileHelper.extension(name)) >= 0;
   }
 
   static extension(name: string): string {

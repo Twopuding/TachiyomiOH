@@ -58,6 +58,14 @@ export class LocalMangaScanner {
           '',
           LocalFileHelper.lastModified(fullPath)
         ));
+      } else if (LocalFileHelper.isEpubFile(name)) {
+        entries.push(createLocalMangaEntry(
+          name.replace(/\.[^.]+$/, ''),
+          'epub',
+          fullPath,
+          '',
+          LocalFileHelper.lastModified(fullPath)
+        ));
       }
     }
     LocalMangaScanner.cache = entries;
@@ -103,15 +111,24 @@ export class LocalMangaScanner {
     const names = LocalFileHelper.listDir(root);
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
-      if (!LocalFileHelper.isArchiveFile(name)) {
+      const base = name.replace(/\.[^.]+$/, '');
+      if (base !== title) {
         continue;
       }
-      const base = name.replace(/\.[^.]+$/, '');
-      if (base === title) {
-        const fullPath = `${root}/${name}`;
+      const fullPath = `${root}/${name}`;
+      if (LocalFileHelper.isArchiveFile(name)) {
         return createLocalMangaEntry(
           title,
           'cbz',
+          fullPath,
+          '',
+          LocalFileHelper.lastModified(fullPath)
+        );
+      }
+      if (LocalFileHelper.isEpubFile(name)) {
+        return createLocalMangaEntry(
+          title,
+          'epub',
           fullPath,
           '',
           LocalFileHelper.lastModified(fullPath)
@@ -125,6 +142,9 @@ export class LocalMangaScanner {
     if (manga.type === 'cbz') {
       return [createLocalChapterEntry('单卷', manga.path, 'cbz', manga.lastModified)];
     }
+    if (manga.type === 'epub') {
+      return [createLocalChapterEntry('单卷', manga.path, 'epub', manga.lastModified)];
+    }
     const chapters: LocalChapterEntry[] = [];
     const names = LocalFileHelper.sortNames(LocalFileHelper.listDir(manga.path));
     const rootImages = LocalFileHelper.listImagesInDir(manga.path);
@@ -137,6 +157,15 @@ export class LocalMangaScanner {
         continue;
       }
       const sub = `${manga.path}/${name}`;
+      if (LocalFileHelper.isEpubFile(name)) {
+        chapters.push(createLocalChapterEntry(
+          name.replace(/\.[^.]+$/, ''),
+          sub,
+          'epub',
+          LocalFileHelper.lastModified(sub)
+        ));
+        continue;
+      }
       if (!LocalFileHelper.isDirectory(sub)) {
         continue;
       }

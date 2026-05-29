@@ -28,7 +28,7 @@ export class LocalArchiveHelper {
     return `${this.cacheRoot}/${key}`;
   }
 
-  async getPagePaths(archivePath: string): Promise<string[]> {
+  async ensureExtracted(archivePath: string): Promise<string> {
     const outDir = this.getExtractedDir(archivePath);
     const marker = `${outDir}/.extracted`;
     if (!LocalArchiveHelper.pathExists(marker)) {
@@ -37,6 +37,11 @@ export class LocalArchiveHelper {
       const flag = fileIo.openSync(marker, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
       fileIo.closeSync(flag);
     }
+    return outDir;
+  }
+
+  async getPagePaths(archivePath: string): Promise<string[]> {
+    const outDir = await this.ensureExtracted(archivePath);
     const images = LocalFileHelper.listImagesInDir(outDir);
     return images.map((p: string) => LocalFileHelper.toFileUri(p));
   }
@@ -44,7 +49,7 @@ export class LocalArchiveHelper {
   private async extractArchive(archivePath: string, outDir: string): Promise<void> {
     LocalFileHelper.ensureDir(outDir);
     const ext = LocalFileHelper.extension(archivePath);
-    if (ext !== 'zip' && ext !== 'cbz' && ext !== 'cb7') {
+    if (ext !== 'zip' && ext !== 'cbz' && ext !== 'cb7' && ext !== 'epub') {
       throw new Error(`不支持的压缩格式: ${ext}`);
     }
     const options: zlib.Options = {

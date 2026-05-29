@@ -8,6 +8,10 @@ export class MangaCatalogItem {
   sourceId: number = 0;
   sourceName: string = '';
   description: string = '';
+  /** Comma-separated tags / genres for tag search chips. */
+  genre: string = '';
+  /** @see Tachiyomi SManga.status */
+  status: number = 0;
 }
 
 export function createCatalogItem(
@@ -17,7 +21,8 @@ export function createCatalogItem(
   url: string,
   sourceId: number,
   sourceName: string,
-  description: string = ''
+  description: string = '',
+  genre: string = ''
 ): MangaCatalogItem {
   const item = new MangaCatalogItem();
   item.title = title;
@@ -27,6 +32,7 @@ export function createCatalogItem(
   item.sourceId = sourceId;
   item.sourceName = sourceName;
   item.description = description;
+  item.genre = genre;
   return item;
 }
 
