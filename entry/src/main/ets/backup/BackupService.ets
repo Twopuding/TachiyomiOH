@@ -302,7 +302,7 @@ export class BackupService {
   async restoreAutoBackup(context: common.Context): Promise<boolean> {
     const path = this.getAutoBackupPath(context);
     try {
-      const json = this.readTextFile(path);
+      const json: string = await fileIo.readText(path);
       const payload = this.parse(json);
       await this.restoreSnapshot(payload);
       hilog.info(DOMAIN, TAG, 'Auto backup restored');
@@ -347,7 +347,7 @@ export class BackupService {
     if (uris.length === 0) {
       throw new Error('未选择文件');
     }
-    const json = this.readTextFileFromUri(uris[0]);
+    const json: string = await fileIo.readText(new fileUri.FileUri(uris[0]).path);
     const payload = this.parse(json);
     await this.restoreSnapshot(payload);
     return payload.mangas.length;
@@ -364,24 +364,6 @@ export class BackupService {
     const file = fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
     fileIo.writeSync(file.fd, content);
     fileIo.closeSync(file);
-  }
-
-  private readTextFile(path: string): string {
-    const file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
-    const stat = fileIo.statSync(path);
-    const buffer = new ArrayBuffer(stat.size);
-    fileIo.readSync(file.fd, buffer);
-    fileIo.closeSync(file);
-    const bytes = new Uint8Array(buffer);
-    let text = '';
-    for (let i = 0; i < bytes.length; i++) {
-      text += String.fromCharCode(bytes[i]);
-    }
-    return text;
-  }
-
-  private readTextFileFromUri(uri: string): string {
-    return this.readTextFile(new fileUri.FileUri(uri).path);
   }
 
   private resolveMangaUrl(manga: Manga): string {
