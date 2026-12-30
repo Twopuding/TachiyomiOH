@@ -17,15 +17,18 @@ export class CoverShareHelper {
     const buffer = await HttpClient.getInstance().downloadArrayBuffer(coverUrl);
     const cacheDir = `${context.cacheDir}/share`;
     try {
-      fs.mkdirSync(cacheDir, true);
+      await fs.mkdir(cacheDir, true);
     } catch (_err) {
       // Directory may already exist
     }
     const safeName = title.replace(/[\\/:*?"<>|]/g, '_').substring(0, 48);
     const filePath = `${cacheDir}/${safeName || 'cover'}_${Date.now()}.jpg`;
-    const file = fs.openSync(filePath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
-    fs.writeSync(file.fd, buffer);
-    fs.closeSync(file);
+    const file: fs.File = await fs.open(filePath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+    try {
+      await fs.write(file.fd, buffer);
+    } finally {
+      await fs.close(file);
+    }
 
     const utdType = utd.getUniformDataTypeByFilenameExtension('.jpg', utd.UniformDataType.IMAGE);
     const shareData: systemShare.SharedData = new systemShare.SharedData({
